@@ -440,7 +440,7 @@
 /* =====================================================================
    BakaXL inspired: full-window artwork with frosted glass panels.
    ===================================================================== */
-.layout-glass body {
+.layout-glass:not(.has-bg) body {
   background: #0b0f17;
 }
 .layout-glass .app {

@@ -105,8 +105,8 @@ function register(core) {
 
   /* ---------- game ---------- */
   ipc.handle('game:launch', async (...a) => (await core.pluginsReady, launchHandler(...a)));
-  const launchHandler = async (id) => {
-    const r = await launcher.launch(id);
+  const launchHandler = async (id, opts) => {
+    const r = await launcher.launch(id, opts || {});
     const mode = config.get('afterLaunch');
     if (mode === 'hide' && win()) win().hide();
     if (mode === 'close') setTimeout(() => app.quit(), 1500);
@@ -268,6 +268,37 @@ function register(core) {
       throw err;
     }
   });
+
+  /* ---------- OpenCraft network ---------- */
+  const netw = core.network;
+  ipc.handle('net:state', () => ({ ...netw.state(), termsVersion: netw.TERMS_VERSION }));
+  ipc.handle('net:terms', () => {
+    const lang = String(config.get('language') || app.getLocale());
+    const file = path.join(__dirname, '..', '..', 'docs', /^en/i.test(lang) ? 'OPENCRAFT_NETWORK_TERMS.en.md' : 'OPENCRAFT_NETWORK_TERMS.md');
+    return { version: netw.TERMS_VERSION, text: fs.readFileSync(file, 'utf8') };
+  });
+  /** Enable (accepting the current terms) or disable the service. */
+  ipc.handle('net:setEnabled', (enabled, acceptTerms) => {
+    const patch = { enabled: !!enabled };
+    if (enabled && acceptTerms) patch.acceptedTerms = netw.TERMS_VERSION;
+    if (enabled && !acceptTerms && (config.get('network.acceptedTerms') || 0) < netw.TERMS_VERSION) throw new Error('NET_TERMS');
+    config.patch({ network: patch });
+    return netw.state();
+  });
+  ipc.handle('net:revokeTerms', () => {
+    config.patch({ network: { enabled: false, acceptedTerms: 0, token: '' } });
+    return true;
+  });
+  ipc.handle('net:connect', () => netw.connect());
+  ipc.handle('net:disconnect', () => netw.disconnect());
+  ipc.handle('net:chat', (text, inRoom) => netw.sendChat(String(text || '').slice(0, 500), inRoom));
+  ipc.handle('net:chatHistory', () => netw.chatHistory());
+  ipc.handle('net:rooms', () => netw.listRooms());
+  ipc.handle('net:host', (opts) => netw.hostRoom(opts));
+  ipc.handle('net:updateRoom', (patch) => netw.updateRoom(patch));
+  ipc.handle('net:join', (code, password) => netw.joinRoom(code, password));
+  ipc.handle('net:leave', () => netw.leaveRoom());
+  ipc.handle('net:lanWatch', (on) => (on ? netw.startLanWatch() : netw.stopLanWatch()));
 
   /* ---------- server modpack sync ---------- */
   ipc.handle('sync:preview', async (url) => {

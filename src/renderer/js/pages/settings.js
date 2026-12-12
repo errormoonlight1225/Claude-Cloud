@@ -6,6 +6,7 @@ import { toggle, segmented, select, settingRow, toast, errorMessage } from '../u
 import { ACCENTS, LAYOUTS, THEMES, presetPatch, previewHtml } from '../theme.js';
 import { settingsSections } from '../plugin-host.js';
 import { rerender } from '../router.js';
+import { dontClickButton } from '../fun.js';
 
 export function renderSettings(el, params = {}) {
   const sections = [
@@ -15,6 +16,7 @@ export function renderSettings(el, params = {}) {
     { id: 'java', icon: 'coffee', title: 'Java', render: java },
     { id: 'download', icon: 'download', title: t('settings.download'), render: download },
     { id: 'account', icon: 'user', title: t('settings.account'), render: account },
+    { id: 'network', icon: 'network', title: t('settings.network'), render: network },
     ...settingsSections().map((s) => ({ id: `plugin-${s.id}`, icon: 'puzzle', title: s.title, render: (c) => s.render(c), plugin: true })),
     { id: 'about', icon: 'info', title: t('settings.about'), render: about },
   ];
@@ -343,6 +345,39 @@ function account(c) {
   c.append(settingRow({ title: t('settings.msClientId'), desc: t('settings.msClientIdDesc'), control: input, stack: true }));
 }
 
+function network(c) {
+  const n = () => cfg().network || {};
+  const accepted = (n().acceptedTerms || 0) >= ((store.network && store.network.termsVersion) || 1);
+  const server = h('input', { class: 'input mono', value: n().server || '', placeholder: 'wss://example.com/ws' });
+  server.addEventListener('change', () => patch({ network: { server: server.value.trim() } }));
+  const nick = h('input', { class: 'input', value: n().nickname || '', maxlength: 24, placeholder: (store.currentAccount() || {}).name || 'Player' });
+  nick.addEventListener('change', () => patch({ network: { nickname: nick.value.trim() } }));
+  c.append(
+    h('div', { class: 'small faint', style: { marginBottom: '8px' } }, t('net.settingsDesc')),
+    settingRow({
+      title: t('net.service'),
+      desc: accepted ? '' : t('errors.NET_TERMS'),
+      control: toggle(!!n().enabled && accepted, async (v) => {
+        if (!v) return invoke('net:setEnabled', false);
+        if (accepted) return invoke('net:setEnabled', true, false).catch((err) => toast(errorMessage(err), 'error'));
+        const { openTermsDialog } = await import('./network.js');
+        if (!(await openTermsDialog())) rerender();
+      }),
+    }),
+    settingRow({ title: t('net.serverUrl'), desc: t('net.serverUrlDesc'), control: server, stack: true }),
+    settingRow({ title: t('net.nickname'), desc: t('net.nicknameDesc'), control: nick }),
+    settingRow({ title: t('net.forceRelay'), desc: t('net.forceRelayDesc'), control: toggle(!!n().forceRelay, (v) => patch({ network: { forceRelay: v } })) }),
+    settingRow({
+      title: t('net.revoke'),
+      desc: t('net.revokeDesc'),
+      control: h('div', { class: 'row' },
+        h('button', { class: 'btn', onclick: () => import('./network.js').then((m) => m.openTermsDialog()).then(() => rerender()) }, t('net.viewTerms')),
+        accepted ? h('button', { class: 'btn danger', onclick: () => invoke('net:revokeTerms').then(() => (toast(t('net.revoked'), 'success'), rerender())) }, t('net.revoke')) : null
+      ),
+    })
+  );
+}
+
 function about(c) {
   const i = store.info;
   c.append(
@@ -371,6 +406,7 @@ function about(c) {
       h('button', { class: 'btn', onclick: () => invoke('window:devtools') }, html(icon('terminal')), t('settings.devtools')),
       h('button', { class: 'btn', onclick: () => invoke('shell:openExternal', 'https://github.com/errormoonlight1225/claude-cloud') }, html(icon('github')), 'GitHub')
     ),
-    h('div', { class: 'small faint', style: { paddingBottom: '16px', lineHeight: 1.6 } }, t('settings.disclaimer'))
+    h('div', { class: 'small faint', style: { paddingBottom: '16px', lineHeight: 1.6 } }, t('settings.disclaimer')),
+    h('div', { style: { paddingBottom: '12px' } }, dontClickButton('btn'))
   );
 }

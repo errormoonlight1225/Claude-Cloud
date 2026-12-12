@@ -79,6 +79,24 @@ export const store = {
 };
 
 export function initStoreEvents() {
+  // OpenCraft network: state + chat (unread counter drives the nav badge)
+  invoke('net:state').then((st) => {
+    store.network = { ...st, unread: 0 };
+    store.emit('network', store.network);
+  });
+  onEvent('net:state', (st) => {
+    store.network = { ...(store.network || {}), ...st };
+    store.emit('network', store.network);
+  });
+  onEvent('net:chat', (m) => {
+    if (!store.network) store.network = { unread: 0 };
+    if (!store.networkPageOpen) {
+      store.network.unread = (store.network.unread || 0) + 1;
+      store.emit('network', store.network);
+    }
+    store.emit('net:chat', m);
+  });
+  onEvent('net:error', (m) => store.emit('net:error', m));
   onEvent('task:update', (t) => {
     store.tasks.set(t.id, t);
     store.emit('tasks', store.tasks);

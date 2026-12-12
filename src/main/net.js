@@ -269,7 +269,10 @@ async function post(url, data, opts = {}) {
 
 class HttpError extends Error {
   constructor(status, url, body) {
-    super(`HTTP ${status} for ${url}${body ? ': ' + body : ''}`);
+    // Keep messages readable: drop HTML error pages, cap JSON / text bodies.
+    const text = body && !/^\s*</.test(body) ? String(body).replace(/\s+/g, ' ').slice(0, 160) : '';
+    super(`HTTP ${status} for ${url}${text ? ': ' + text : ''}`);
+    this.body = body;
     this.status = status;
     this.url = url;
   }

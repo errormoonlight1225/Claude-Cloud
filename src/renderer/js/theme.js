@@ -153,7 +153,10 @@ export function applyUi(ui = {}) {
       bg.style.backgroundImage = '';
       bg.innerHTML = sceneSvg(23);
       const svg = bg.firstElementChild;
-      if (svg) Object.assign(svg.style, { width: '100%', height: '100%', display: 'block' });
+      if (svg) {
+        svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+        Object.assign(svg.style, { width: '100%', height: '100%', display: 'block' });
+      }
     }
   }
   for (const fn of listeners) fn(layout.id);

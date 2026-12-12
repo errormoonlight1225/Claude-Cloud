@@ -66,6 +66,9 @@ function buildArguments(opts) {
     is_quick_play_multiplayer: false,
     is_quick_play_realms: false,
   };
+  // 1.20+ dropped --server/--port in favour of Quick Play.
+  const quickPlay = !!(opts.server && version.arguments && JSON.stringify(version.arguments.game || []).includes('quickPlayMultiplayer'));
+  if (quickPlay) features.is_quick_play_multiplayer = true;
 
   const vars = {
     auth_player_name: auth.name,
@@ -91,6 +94,8 @@ function buildArguments(opts) {
     primary_jar: classpath[classpath.length - 1] || '',
     resolution_width: resolution ? resolution.width : 854,
     resolution_height: resolution ? resolution.height : 480,
+    quick_play_multiplayer: opts.server || '',
+    quick_play_path: 'quickPlay/log.json',
   };
 
   let jvm;
@@ -124,7 +129,7 @@ function buildArguments(opts) {
   if (!jvm.some((a) => a.includes('java.library.path'))) pre.push('-Djava.library.path=${natives_directory}');
 
   const extraGame = splitArgs(opts.extraGameArgs);
-  if (opts.server) {
+  if (opts.server && !quickPlay) {
     const [host, port] = opts.server.split(':');
     extraGame.push('--server', host, '--port', port || '25565');
   }
@@ -171,17 +176,17 @@ async function ensureVersion(inst, task) {
  * Install everything, resolve Java/auth and build the final command line.
  * Runs the `launch:before` hooks (plugins may veto or rewrite the context).
  */
-async function prepare(inst, task, { dryRun = false } = {}) {
+async function prepare(inst, task, { dryRun = false, server } = {}) {
   const accountId = config.get('selectedAccount');
   inst = await ensureVersion(inst, task);
   if (inst.sync && inst.sync.url && inst.sync.auto !== false) {
     try {
       const res = await require('../core').sync.syncInstance(inst.id, { task });
-      if (res.downloaded || res.removed.length) require('../core').toast(`Synced ${res.name}: +${res.downloaded} / -${res.removed.length}`, 'success');
+      if (res.downloaded || res.removed.length) require('../core').toast({ key: 'sync.done', vars: { name: res.name, a: res.downloaded, r: res.removed.length, d: res.disabled.length } }, 'success');
       inst = instances.get(inst.id);
     } catch (err) {
       if (err.message === 'Cancelled' || inst.sync.required) throw err;
-      require('../core').toast(`Sync failed: ${err.message}`, 'warn');
+      require('../core').toast({ key: 'sync.failed', vars: { error: err.message } }, 'warn');
     }
   }
   const version = await installer.installVersion(inst.versionId, { task });
@@ -227,7 +232,7 @@ async function prepare(inst, task, { dryRun = false } = {}) {
     logConfig,
     extraJvmArgs: [config.get('jvmArgs'), inst.jvmArgs].filter(Boolean).join(' '),
     extraGameArgs: [config.get('gameArgs'), inst.gameArgs].filter(Boolean).join(' '),
-    server: inst.server,
+    server: server || inst.server,
   });
 
   let ctx = {
@@ -249,7 +254,7 @@ async function prepare(inst, task, { dryRun = false } = {}) {
   return ctx;
 }
 
-async function launch(instanceId) {
+async function launch(instanceId, opts = {}) {
   if (running.has(instanceId)) throw new Error('ALREADY_RUNNING');
   let inst = instances.get(instanceId);
   if (!inst) throw new Error('Instance not found');
@@ -258,7 +263,7 @@ async function launch(instanceId) {
 
   const task = tasks.create(inst.name, { kind: 'launch', instanceId });
   try {
-    const ctx = await prepare(inst, task);
+    const ctx = await prepare(inst, task, { server: opts.server });
     inst = ctx.instance;
     const auth = ctx.auth;
     const args = [...ctx.jvmArgs, ctx.mainClass, ...ctx.gameArgs];

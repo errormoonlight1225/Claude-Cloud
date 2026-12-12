@@ -212,6 +212,11 @@ app.on('before-quit', (e) => {
   e.preventDefault();
   quitting = true;
   config.save();
+  try {
+    core.network.disconnect();
+  } catch (_) {
+    /* ignore */
+  }
   Promise.race([core.hooks.emit('app:quit', core).then(() => core.plugins.disposeAll()), new Promise((r) => setTimeout(r, 3000))]).finally(() =>
     app.quit()
   );

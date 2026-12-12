@@ -39,7 +39,7 @@ export function renderInstance(el, params = {}) {
   const running = store.running.has(inst.id);
   const header = h(
     'div',
-    { class: 'card', style: { display: 'flex', gap: '18px', alignItems: 'center', background: `linear-gradient(120deg, ${tint[0]}, var(--bg-elev) 65%)` } },
+    { class: 'card', style: { display: 'flex', gap: '18px', alignItems: 'center', background: `radial-gradient(circle at 60px 50%, ${tint[0]}66, transparent 260px), var(--bg-elev)` } },
     html(blockSvg(inst.icon, 'lg')),
     h(
       'div',

@@ -106,7 +106,7 @@ async function main() {
 
   registerPage({ id: 'home', title: () => t('nav.home'), icon: 'home', section: 'core', order: 0, render: renderHome });
   registerPage({ id: 'instances', title: () => t('nav.instances'), icon: 'cube', section: 'core', order: 10, render: renderInstances });
-  registerPage({ id: 'instance', title: () => t('nav.instances'), icon: 'cube', section: 'hidden', render: renderInstance });
+  registerPage({ id: 'instance', title: () => t('nav.instances'), icon: 'cube', section: 'hidden', navParent: 'instances', render: renderInstance });
   registerPage({ id: 'download', title: () => t('nav.download'), icon: 'download', section: 'core', order: 15, render: renderDownload });
   registerPage({ id: 'optimize', title: () => t('nav.optimize'), icon: 'rocket', section: 'core', order: 17, render: renderOptimize });
   registerPage({ id: 'network', title: () => t('nav.network'), icon: 'network', section: 'core', order: 18, render: renderNetwork, badge: () => (store.network && store.network.unread ? String(store.network.unread) : '') });
@@ -128,6 +128,7 @@ async function main() {
   store.on('accounts', renderAccountChip);
   store.on('tasks', renderTasks);
   store.on('running', renderNav);
+  store.on('network', renderNav);
   store.on('config', (c) => {
     applyTheme(c.theme);
     applyUi(c.ui);
@@ -139,7 +140,7 @@ async function main() {
       toast(`${inst ? inst.name : e.instanceId}: exit code ${e.code}`, 'error');
     }
   });
-  onEvent('toast', (m) => toast(m.message, m.type));
+  onEvent('toast', (m) => toast(m.key ? t(m.key, m.vars) : m.message, m.type));
 
   await loadPlugins();
   activateThemeCss(store.config.theme.preset);

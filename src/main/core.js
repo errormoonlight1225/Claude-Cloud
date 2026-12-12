@@ -36,8 +36,9 @@ const core = {
   send(channel, payload) {
     core.bus.emit('send', channel, payload);
   },
+  /** Show a toast. `message` may be a string or { key, vars } for a renderer i18n key. */
   toast(message, type = 'info') {
-    core.send('toast', { message, type });
+    core.send('toast', typeof message === 'object' && message ? { ...message, type } : { message, type });
   },
 };
 
@@ -45,5 +46,6 @@ core.modrinth = require('./content/modrinth').createModrinth(core);
 core.local = require('./content/local').createLocal(core);
 core.sync = require('./content/sync').createSync(core);
 core.optimizer = require('./optimize').createOptimizer(core);
+core.network = require('./network').createNetwork(core);
 
 module.exports = core;

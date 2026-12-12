@@ -22,7 +22,8 @@
     "dist:linux": "npm run build:plugins && electron-builder --linux --x64 --arm64"
   },
   "dependencies": {
-    "adm-zip": "^0.5.16"
+    "adm-zip": "^0.5.16",
+    "ws": "^8.23.2"
   },
   "devDependencies": {
     "electron": "^45.7.0",

@@ -56,7 +56,9 @@ export function renderSyncTab(body, inst) {
   }, html(icon('refresh')), t('sync.now'));
 
   body.innerHTML = '';
-  body.append(
+  const wrap = h('div', { class: 'stack' });
+  body.append(wrap);
+  wrap.append(
     h('div', { class: 'card' },
       h('div', { class: 'section-title' }, html(icon('refresh')), t('sync.title')),
       h('p', { class: 'small faint' }, t('sync.desc')),

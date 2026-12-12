@@ -42,7 +42,7 @@ export function renderNav() {
   const list = [...pages.values()].sort((a, b) => a.order - b.order);
   for (const p of list) {
     if (p.section === 'hidden') continue;
-    const btn = h('button', { class: `nav-item ${current && current.id === p.id ? 'active' : ''}`, onclick: () => navigate(p.id) });
+    const btn = h('button', { class: `nav-item ${current && (current.id === p.id || current.navParent === p.id) ? 'active' : ''}`, onclick: () => navigate(p.id) });
     btn.innerHTML = `${iconHtml(p)}<span class="ellipsis">${esc(titleOf(p))}</span>`;
     const badge = p.badge && p.badge();
     if (badge) btn.append(html(`<span class="badge accent">${esc(badge)}</span>`));
