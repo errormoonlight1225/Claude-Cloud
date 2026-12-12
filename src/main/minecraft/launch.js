@@ -167,6 +167,88 @@ async function ensureVersion(inst, task) {
   return inst;
 }
 
+/**
+ * Install everything, resolve Java/auth and build the final command line.
+ * Runs the `launch:before` hooks (plugins may veto or rewrite the context).
+ */
+async function prepare(inst, task, { dryRun = false } = {}) {
+  const accountId = config.get('selectedAccount');
+  inst = await ensureVersion(inst, task);
+  if (inst.sync && inst.sync.url && inst.sync.auto !== false) {
+    try {
+      const res = await require('../core').sync.syncInstance(inst.id, { task });
+      if (res.downloaded || res.removed.length) require('../core').toast(`Synced ${res.name}: +${res.downloaded} / -${res.removed.length}`, 'success');
+      inst = instances.get(inst.id);
+    } catch (err) {
+      if (err.message === 'Cancelled' || inst.sync.required) throw err;
+      require('../core').toast(`Sync failed: ${err.message}`, 'warn');
+    }
+  }
+  const version = await installer.installVersion(inst.versionId, { task });
+
+  task.update({ stage: 'java', progress: null, detail: '' }, true);
+  const arch = installer.effectiveArch(version);
+  const javaInfo = await java.resolveJava(version, { javaPath: inst.javaPath, arch, task });
+
+  task.update({ stage: 'auth', progress: null }, true);
+  const auth = await accounts.getLaunchAuth(accountId);
+
+  task.update({ stage: 'prepare', progress: null }, true);
+  const gameDir = instances.dirOf(inst.id);
+  fs.mkdirSync(gameDir, { recursive: true });
+  const nativesDir = paths.nativesDir(version.id);
+  installer.extractNatives(version, nativesDir, { arch });
+  const gameAssets = installer.prepareLegacyAssets(version, gameDir);
+
+  const libs = installer.resolveLibraries(version, { arch });
+  const classpath = libs.classpath.map((l) => l.path).filter((p) => fs.existsSync(p));
+  classpath.push(paths.versionJar(version.jar || version.id));
+
+  const logConfig =
+    version.logging && version.logging.client && version.logging.client.file
+      ? path.join(paths.assets(), 'log_configs', version.logging.client.file.id)
+      : null;
+
+  const core = require('../core');
+  const autoMem = !inst.memory && config.get('optimize.autoMemory') !== false && core.optimizer;
+  const memory = inst.memory || (autoMem ? core.optimizer.autoMemory(inst) : config.get('memory'));
+  const resolution = inst.resolution || config.get('resolution');
+  const built = buildArguments({
+    version,
+    auth,
+    gameDir,
+    nativesDir,
+    assetsDir: paths.assets(),
+    gameAssets,
+    librariesDir: paths.libraries(),
+    classpath,
+    memory,
+    resolution,
+    logConfig,
+    extraJvmArgs: [config.get('jvmArgs'), inst.jvmArgs].filter(Boolean).join(' '),
+    extraGameArgs: [config.get('gameArgs'), inst.gameArgs].filter(Boolean).join(' '),
+    server: inst.server,
+  });
+
+  let ctx = {
+    instance: inst,
+    version,
+    auth: { ...auth },
+    java: javaInfo.path,
+    javaInfo,
+    arch,
+    jvmArgs: built.jvmArgs,
+    mainClass: built.mainClass,
+    gameArgs: built.gameArgs,
+    cwd: gameDir,
+    env: { ...process.env },
+    dryRun: !!dryRun,
+  };
+  task.update({ stage: 'hooks' }, true);
+  ctx = await hooks.emit('launch:before', ctx, [], { strict: true });
+  return ctx;
+}
+
 async function launch(instanceId) {
   if (running.has(instanceId)) throw new Error('ALREADY_RUNNING');
   let inst = instances.get(instanceId);
@@ -176,67 +258,9 @@ async function launch(instanceId) {
 
   const task = tasks.create(inst.name, { kind: 'launch', instanceId });
   try {
-    inst = await ensureVersion(inst, task);
-    const version = await installer.installVersion(inst.versionId, { task });
-
-    task.update({ stage: 'java', progress: null, detail: '' }, true);
-    const arch = installer.effectiveArch(version);
-    const javaInfo = await java.resolveJava(version, { javaPath: inst.javaPath, arch, task });
-
-    task.update({ stage: 'auth', progress: null }, true);
-    const auth = await accounts.getLaunchAuth(accountId);
-
-    task.update({ stage: 'prepare', progress: null }, true);
-    const gameDir = instances.dirOf(inst.id);
-    fs.mkdirSync(gameDir, { recursive: true });
-    const nativesDir = paths.nativesDir(version.id);
-    installer.extractNatives(version, nativesDir, { arch });
-    const gameAssets = installer.prepareLegacyAssets(version, gameDir);
-
-    const libs = installer.resolveLibraries(version, { arch });
-    const classpath = libs.classpath.map((l) => l.path).filter((p) => fs.existsSync(p));
-    classpath.push(paths.versionJar(version.jar || version.id));
-
-    const logConfig =
-      version.logging && version.logging.client && version.logging.client.file
-        ? path.join(paths.assets(), 'log_configs', version.logging.client.file.id)
-        : null;
-
-    const memory = inst.memory || config.get('memory');
-    const resolution = inst.resolution || config.get('resolution');
-    const built = buildArguments({
-      version,
-      auth,
-      gameDir,
-      nativesDir,
-      assetsDir: paths.assets(),
-      gameAssets,
-      librariesDir: paths.libraries(),
-      classpath,
-      memory,
-      resolution,
-      logConfig,
-      extraJvmArgs: [config.get('jvmArgs'), inst.jvmArgs].filter(Boolean).join(' '),
-      extraGameArgs: [config.get('gameArgs'), inst.gameArgs].filter(Boolean).join(' '),
-      server: inst.server,
-    });
-
-    let ctx = {
-      instance: inst,
-      version,
-      auth: { ...auth },
-      java: javaInfo.path,
-      javaInfo,
-      arch,
-      jvmArgs: built.jvmArgs,
-      mainClass: built.mainClass,
-      gameArgs: built.gameArgs,
-      cwd: gameDir,
-      env: { ...process.env },
-    };
-    task.update({ stage: 'hooks' }, true);
-    ctx = await hooks.emit('launch:before', ctx, [], { strict: true });
-
+    const ctx = await prepare(inst, task);
+    inst = ctx.instance;
+    const auth = ctx.auth;
     const args = [...ctx.jvmArgs, ctx.mainClass, ...ctx.gameArgs];
     const masked = args.map((a) => (auth.accessToken && auth.accessToken.length > 4 && a.includes(auth.accessToken) ? a.split(auth.accessToken).join('********') : a));
     log.info('launching', ctx.java, masked.join(' '));
@@ -244,7 +268,8 @@ async function launch(instanceId) {
     task.update({ stage: 'start' }, true);
     const afterLaunch = config.get('afterLaunch');
     const detached = afterLaunch === 'close';
-    const proc = spawn(ctx.java, args, {
+    const wrapper = (ctx.wrapper || []).filter(Boolean);
+    const proc = spawn(wrapper.length ? wrapper[0] : ctx.java, wrapper.length ? [...wrapper.slice(1), ctx.java, ...args] : args, {
       cwd: ctx.cwd,
       env: ctx.env,
       windowsHide: true,
@@ -254,7 +279,7 @@ async function launch(instanceId) {
 
     const rec = { proc, startedAt: Date.now(), logs: [], instanceId: inst.id };
     running.set(inst.id, rec);
-    pushLog(inst.id, `[Open Craft] ${ctx.java}`, 'stdout');
+    pushLog(inst.id, `[Open Craft] ${[...(ctx.wrapper || []), ctx.java].join(' ')}`, 'stdout');
     pushLog(inst.id, `[Open Craft] ${masked.join(' ')}`, 'stdout');
 
     const lineReader = (stream, name) => {
@@ -303,6 +328,38 @@ async function launch(instanceId) {
   }
 }
 
+/** Quote an argument for a POSIX shell / Windows batch file. */
+function quoteArg(a, win) {
+  if (win) return /[\s"&|<>^%]/.test(a) ? `"${a.replace(/"/g, '""').replace(/%/g, '%%')}"` : a;
+  return /^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replace(/'/g, `'\\''`)}'`;
+}
+
+/**
+ * Build a stand-alone launch script (.bat on Windows, .sh / .command elsewhere).
+ * The script embeds the current session token, which expires for Microsoft accounts.
+ */
+async function exportScript(instanceId, dest) {
+  const inst = instances.get(instanceId);
+  if (!inst) throw new Error('Instance not found');
+  const task = tasks.create(inst.name, { kind: 'export', instanceId });
+  try {
+    const ctx = await prepare(inst, task, { dryRun: true });
+    const win = process.platform === 'win32' || /\.bat$|\.cmd$/i.test(dest || '');
+    const envDiff = Object.entries(ctx.env).filter(([k, v]) => process.env[k] !== v);
+    const cmd = [...(ctx.wrapper || []), ctx.java, ...ctx.jvmArgs, ctx.mainClass, ...ctx.gameArgs].map((a) => quoteArg(String(a), win)).join(' ');
+    const lines = win
+      ? ['@echo off', 'chcp 65001 > nul', `rem Open Craft Launcher - ${inst.name}`, `cd /d ${quoteArg(ctx.cwd, true)}`, ...envDiff.map(([k, v]) => `set "${k}=${v}"`), cmd, 'pause']
+      : ['#!/bin/sh', `# Open Craft Launcher - ${inst.name}`, `cd ${quoteArg(ctx.cwd, false)} || exit 1`, ...envDiff.map(([k, v]) => `export ${k}=${quoteArg(v, false)}`), `exec ${cmd}`];
+    const out = dest || path.join(paths.instances(), `${inst.id}-launch.${win ? 'bat' : 'sh'}`);
+    fs.writeFileSync(out, lines.join(win ? '\r\n' : '\n') + (win ? '\r\n' : '\n'), { mode: 0o755 });
+    task.done();
+    return out;
+  } catch (err) {
+    task.fail(err);
+    throw err;
+  }
+}
+
 function kill(instanceId) {
   const r = running.get(instanceId);
   if (r) r.proc.kill();
@@ -332,4 +389,4 @@ async function installInstance(instanceId) {
   }
 }
 
-module.exports = { events, buildArguments, splitArgs, substitute, launch, kill, listRunning, getLogs, installInstance };
+module.exports = { events, buildArguments, splitArgs, substitute, prepare, exportScript, quoteArg, launch, kill, listRunning, getLogs, installInstance };

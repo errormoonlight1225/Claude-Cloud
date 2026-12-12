@@ -16,7 +16,8 @@ const OFFICIAL_SOURCE = 'https://raw.githubusercontent.com/errormoonlight1225/cl
 function defaults() {
   return {
     language: 'auto',
-    theme: { mode: 'dark', accent: '#3ddc84' },
+    theme: { mode: 'light', accent: '#2b7fff', preset: 'pcl' },
+    ui: { layout: 'pcl', background: { type: 'none', path: '', dim: 0.55 } },
     downloadSource: 'official',
     concurrency: 16,
     verifyFiles: false,
@@ -37,6 +38,22 @@ function defaults() {
       { url: OFFICIAL_SOURCE, name: 'Open Craft 官方源' },
     ],
     pluginSettings: {},
+    optimize: {
+      autoMemory: true, // size -Xmx from free RAM + mod count when an instance has no custom memory
+      jvmFlags: true, // tuned G1 flags (skipped when the user/plugins already set a GC)
+      firstRunOptions: true, // options.txt defaults for new instances (language, skip onboarding…)
+      win: { highPerfGpu: true, priority: 'above', powerPlan: false },
+      mac: { caffeinate: true, priority: 'normal' },
+      linux: { gamemode: true, mesaGlthread: true, nvThreaded: true, primeOffload: false, priority: 'normal' },
+    },
+    network: {
+      enabled: false, // OpenCraft network service is opt-in
+      acceptedTerms: 0, // version of the terms the user agreed to (0 = never)
+      server: '', // ws(s):// URL of an OpenCraft network server (see server/README.md)
+      nickname: '',
+      token: '',
+    },
+    tips: true,
   };
 }
 

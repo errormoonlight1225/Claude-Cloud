@@ -15,6 +15,9 @@
   --bg-hover: rgba(255, 255, 255, 0.05);
   --bg-active: rgba(255, 255, 255, 0.08);
   --sidebar: #0a0c10;
+  --sidebar-glass: rgba(10, 12, 16, 0.72);
+  --accent-2: #2fb7c4;
+  --accent-dark: #2a9a5c;
   --border: rgba(255, 255, 255, 0.07);
   --border-strong: rgba(255, 255, 255, 0.13);
   --text: #e8ebf2;
@@ -40,6 +43,7 @@
   --bg-hover: rgba(15, 23, 42, 0.04);
   --bg-active: rgba(15, 23, 42, 0.07);
   --sidebar: #e9edf3;
+  --sidebar-glass: rgba(233, 237, 243, 0.72);
   --border: rgba(15, 23, 42, 0.08);
   --border-strong: rgba(15, 23, 42, 0.15);
   --text: #141824;
@@ -1880,4 +1884,38 @@ svg.icon {
 }
 .home-widgets:empty {
   display: none;
+}
+
+/* ---------------- optimize page ---------------- */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.opt-hero {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 16px;
+  background: linear-gradient(120deg, rgba(var(--accent-rgb), 0.18), var(--bg-elev) 70%);
+}
+.opt-hero-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  flex: none;
+}
+.opt-hero-icon .icon {
+  width: 28px;
+  height: 28px;
+}
+.opt-sys {
+  text-align: right;
+  max-width: 340px;
+  font-size: 13px;
 }

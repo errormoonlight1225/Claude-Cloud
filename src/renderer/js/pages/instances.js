@@ -3,11 +3,15 @@ import { icon } from '../icons.js';
 import { blockSvg, BLOCK_TYPES, BLOCK_TINT } from '../blocks.js';
 import { t } from '../i18n.js';
 import { store, invoke } from '../store.js';
-import { setActions } from '../router.js';
+import { setActions, navigate } from '../router.js';
 import { modal, toast, menu, confirmDialog, segmented, select, progressBar, setProgress, toggle, errorMessage, emptyState } from '../ui.js';
 import { launchInstance, loaderName } from '../actions.js';
 
-export function renderInstances(el) {
+export function renderInstances(el, params = {}) {
+  if (params.open && store.instances.some((i) => i.id === params.open)) {
+    navigate('instance', { id: params.open, tab: params.tab });
+    return;
+  }
   let query = '';
   const search = h('input', { class: 'input', placeholder: t('instances.search') });
   search.addEventListener('input', () => {
@@ -26,7 +30,12 @@ export function renderInstances(el) {
     const running = store.running.has(inst.id);
     const tint = BLOCK_TINT[inst.icon] || BLOCK_TINT.grass;
     const ln = loaderName(inst.loader);
-    const c = h('div', { class: `card inst-card ${selected ? 'selected' : ''}`, onclick: () => invoke('config:set', 'selectedInstance', inst.id) });
+    const c = h('div', {
+      class: `card inst-card ${selected ? 'selected' : ''}`,
+      title: t('instances.dblHint'),
+      onclick: () => invoke('config:set', 'selectedInstance', inst.id),
+      ondblclick: () => navigate('instance', { id: inst.id }),
+    });
     c.append(
       h('div', { class: 'inst-cover', style: { background: `radial-gradient(circle at 50% 70%, ${tint[0]}, ${tint[1]})` }, html: blockSvg(inst.icon) }),
       h(
@@ -57,6 +66,7 @@ export function renderInstances(el) {
         onclick: (e) => {
           e.stopPropagation();
           menu(e.currentTarget, [
+            { label: t('instances.details'), icon: 'layers', onClick: () => navigate('instance', { id: inst.id }) },
             { label: t('instances.edit'), icon: 'edit', onClick: () => openEditInstance(inst) },
             { label: t('instances.openFolder'), icon: 'folder', onClick: () => invoke('instances:openFolder', inst.id) },
             { label: t('instances.openMods'), icon: 'box', onClick: () => invoke('instances:openFolder', inst.id, 'mods') },

@@ -104,13 +104,14 @@ function register(core) {
   ipc.handle('instances:install', (id) => launcher.installInstance(id));
 
   /* ---------- game ---------- */
-  ipc.handle('game:launch', async (id) => {
+  ipc.handle('game:launch', async (...a) => (await core.pluginsReady, launchHandler(...a)));
+  const launchHandler = async (id) => {
     const r = await launcher.launch(id);
     const mode = config.get('afterLaunch');
     if (mode === 'hide' && win()) win().hide();
     if (mode === 'close') setTimeout(() => app.quit(), 1500);
     return r;
-  });
+  };
   ipc.handle('game:kill', (id) => launcher.kill(id));
   ipc.handle('game:running', () => launcher.listRunning());
   ipc.handle('game:logs', (id) => launcher.getLogs(id));
@@ -155,7 +156,10 @@ function register(core) {
 
   /* ---------- plugins ---------- */
   ipc.handle('plugins:list', () => plugins.list());
-  ipc.handle('plugins:rendererEntries', () => plugins.rendererEntries());
+  ipc.handle('plugins:rendererEntries', async () => {
+    await core.pluginsReady;
+    return plugins.rendererEntries();
+  });
   ipc.handle('plugins:inspect', (file) => plugins.inspect(file));
   ipc.handle('plugins:pickFile', async () => {
     const r = await dialog.showOpenDialog(win(), {
@@ -177,6 +181,130 @@ function register(core) {
     const dir = id ? plugins.info(id).dir : core.paths.plugins();
     fs.mkdirSync(dir, { recursive: true });
     return shell.openPath(dir);
+  });
+
+  /* ---------- content (Modrinth) ---------- */
+  const { modrinth, local } = core;
+  ipc.handle('content:search', (opts) => modrinth.search(opts));
+  ipc.handle('content:project', (id) => modrinth.project(id));
+  ipc.handle('content:versions', (id, opts) => modrinth.versions(id, opts));
+  ipc.handle('content:install', async (instanceId, version, type) => {
+    const task = tasks.create(version.name || version.number, { kind: 'content', instanceId: null });
+    try {
+      const files = await modrinth.install(instanceId, version, { type, task });
+      task.done(files.join(', '));
+      core.send('local:changed', { instanceId });
+      return files;
+    } catch (err) {
+      task.fail(err);
+      throw err;
+    }
+  });
+  ipc.handle('content:importMrpack', async (source, name) => {
+    const task = tasks.create(name || path.basename(source), { kind: 'modpack' });
+    try {
+      const inst = await modrinth.importMrpack(source, { name, task });
+      task.done();
+      core.send('instances:changed');
+      launcher.installInstance(inst.id).then(
+        () => core.send('instances:changed'),
+        (err) => core.toast(`${inst.name}: ${err.message}`, 'error')
+      );
+      return inst;
+    } catch (err) {
+      task.fail(err);
+      throw err;
+    }
+  });
+  ipc.handle('content:pickMrpack', async () => {
+    const r = await dialog.showOpenDialog(win(), { properties: ['openFile'], filters: [{ name: 'Modrinth Modpack', extensions: ['mrpack', 'zip'] }] });
+    return r.canceled ? null : r.filePaths[0];
+  });
+
+  /* ---------- local instance content ---------- */
+  ipc.handle('local:list', (id, kind) => local.list(id, kind));
+  ipc.handle('local:toggle', (id, kind, file) => local.toggle(id, kind, file));
+  ipc.handle('local:remove', async (id, kind, file) => {
+    const p = local.resolve(id, kind, file);
+    try {
+      await shell.trashItem(p);
+    } catch (_) {
+      fs.rmSync(p, { recursive: true, force: true });
+    }
+  });
+  ipc.handle('local:reveal', (id, kind, file) => shell.showItemInFolder(local.resolve(id, kind, file)));
+  ipc.handle('local:add', (id, kind, files) => local.addFiles(id, kind, files));
+  ipc.handle('local:pick', async (kind) => {
+    const exts = { mods: ['jar'], resourcepacks: ['zip'], shaderpacks: ['zip'] }[kind] || ['*'];
+    const r = await dialog.showOpenDialog(win(), { properties: ['openFile', 'multiSelections'], filters: [{ name: kind, extensions: exts }] });
+    return r.canceled ? [] : r.filePaths;
+  });
+
+  ipc.handle('game:exportScript', async (id) => {
+    const inst = instances.get(id);
+    const isWin = process.platform === 'win32';
+    const r = await dialog.showSaveDialog(win(), {
+      defaultPath: path.join(app.getPath('desktop'), `${(inst && inst.name) || id}.${isWin ? 'bat' : process.platform === 'darwin' ? 'command' : 'sh'}`),
+      filters: [isWin ? { name: 'Batch', extensions: ['bat'] } : { name: 'Shell', extensions: ['sh', 'command'] }],
+    });
+    if (r.canceled || !r.filePath) return null;
+    return launcher.exportScript(id, r.filePath);
+  });
+
+  /* ---------- optimisation ---------- */
+  ipc.handle('optimize:detect', () => core.optimizer.detect());
+  ipc.handle('optimize:autoMemory', (id) => core.optimizer.autoMemory(instances.get(id) || { id }));
+  ipc.handle('optimize:cleanInfo', () => core.optimizer.cleanInfo());
+  ipc.handle('optimize:clean', (ids) => core.optimizer.clean(ids));
+  ipc.handle('optimize:perfMods', async (id) => {
+    const inst = instances.get(id);
+    const task = tasks.create(`${inst.name} · performance mods`, { kind: 'download', instanceId: id });
+    try {
+      const r = await core.optimizer.installPerformanceMods(id, { task });
+      task.done();
+      return r;
+    } catch (err) {
+      task.fail(err);
+      throw err;
+    }
+  });
+
+  /* ---------- server modpack sync ---------- */
+  ipc.handle('sync:preview', async (url) => {
+    const m = await core.sync.fetchManifest(url);
+    return { name: m.name, minecraft: m.minecraft, loader: m.loader, server: m.server, files: m.files.length, message: m.message, exclusive: m.exclusive };
+  });
+  ipc.handle('sync:set', (id, sync) => instances.update(id, { sync: sync ? { ...(instances.get(id).sync || {}), ...sync } : null }));
+  ipc.handle('sync:run', async (id) => {
+    const inst = instances.get(id);
+    const task = tasks.create(`${inst.name} · sync`, { kind: 'sync', instanceId: id });
+    try {
+      const r = await core.sync.syncInstance(id, { task });
+      task.done();
+      return r;
+    } catch (err) {
+      task.fail(err);
+      throw err;
+    }
+  });
+  ipc.handle('sync:state', (id) => {
+    try {
+      return JSON.parse(fs.readFileSync(path.join(instances.dirOf(id), '.ocl-sync.json'), 'utf8'));
+    } catch (_) {
+      return null;
+    }
+  });
+  /** For server owners: write a manifest describing an instance's (or any folder's) mods. */
+  ipc.handle('sync:buildManifest', async (id, opts = {}) => {
+    const dir = id ? instances.dirOf(id) : opts.dir;
+    const inst = id ? instances.get(id) : null;
+    const manifest = core.sync.buildManifest(dir, { name: opts.name || (inst && inst.name), folders: opts.folders, baseUrl: opts.baseUrl || '', minecraft: inst && inst.mcVersion, server: opts.server || (inst && inst.server) || undefined });
+    if (inst && inst.loader && inst.loader.type !== 'vanilla') manifest.loader = inst.loader;
+    const r = await dialog.showSaveDialog(win(), { defaultPath: path.join(dir, 'opencraft-sync.json'), filters: [{ name: 'JSON', extensions: ['json'] }] });
+    if (r.canceled || !r.filePath) return null;
+    fs.writeFileSync(r.filePath, JSON.stringify(manifest, null, 2));
+    shell.showItemInFolder(r.filePath);
+    return { path: r.filePath, files: manifest.files.length };
   });
 
   /* ---------- plugin sources ---------- */

@@ -37,9 +37,16 @@ module.exports = {
       let preset = ctx.settings.get('preset', 'g1');
       const major = (launch.javaInfo && launch.javaInfo.major) || 8;
       if (preset === 'zgc' && major < 21) preset = 'g1'; // generational ZGC needs Java 21
+      // The launcher core may already have added its own G1 set: drop it so the
+      // two never fight (two collectors on one command line makes Java exit).
+      if (Array.isArray(launch.coreGcFlags)) {
+        launch.jvmArgs = launch.jvmArgs.filter((a) => !launch.coreGcFlags.includes(a));
+        launch.coreGcFlags = null;
+      }
       const flags = PRESETS[preset].filter((f) => !launch.jvmArgs.some((a) => a.split('=')[0] === f.split('=')[0]));
       // Insert right before the main class arguments (i.e. after memory flags)
       launch.jvmArgs.splice(2, 0, ...flags);
+      return launch;
       launches += 1;
       ctx.storage.set('launches', launches);
       ctx.send('stats', { launches, preset });

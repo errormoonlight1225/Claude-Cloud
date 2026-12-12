@@ -31,6 +31,7 @@ function slug(name) {
 
 function normalise(data) {
   return {
+    ...data, // keep fields added by plugins / newer versions
     id: data.id,
     name: data.name || data.id,
     mcVersion: data.mcVersion || data.versionId,
@@ -46,6 +47,7 @@ function normalise(data) {
     createdAt: data.createdAt || Date.now(),
     lastPlayed: data.lastPlayed || null,
     playTime: data.playTime || 0,
+    sync: data.sync || null, // { url, auto, required, lastSync, name }
     extra: data.extra || {},
   };
 }

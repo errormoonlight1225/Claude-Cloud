@@ -1,0 +1,601 @@
+/* =====================================================================
+   Layouts. Each layout is a class on <html> (layout-<id>) that restyles
+   the same DOM. Plugins can add their own layouts via
+   OpenCraft.ui.registerLayout({ id, name, css }).
+   ===================================================================== */
+
+/* ---------- Background (custom image / scene) ---------- */
+.app-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-size: cover;
+  background-position: center;
+  pointer-events: none;
+}
+.app-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+  opacity: var(--bg-dim, 0.7);
+}
+.has-bg body,
+.has-bg .app {
+  background: transparent;
+}
+.has-bg .sidebar {
+  background: var(--sidebar-glass);
+}
+
+/* =====================================================================
+   PCL-CE inspired: accent coloured top bar with centred tab pills, light
+   cards, launch panel on the left of the home page.
+   ===================================================================== */
+.layout-pcl .app {
+  flex-direction: column;
+}
+.layout-pcl .sidebar {
+  width: 100%;
+  height: 54px;
+  flex-direction: row;
+  align-items: center;
+  padding: 0 0 0 16px;
+  gap: 6px;
+  border-right: none;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  color: #fff;
+  -webkit-app-region: drag;
+  box-shadow: 0 2px 14px rgba(var(--accent-rgb), 0.35);
+  z-index: 5;
+}
+.layout-pcl.platform-darwin .sidebar,
+.platform-darwin.layout-pcl .sidebar {
+  padding-left: 84px;
+}
+.layout-pcl .sidebar-drag {
+  display: none;
+}
+.layout-pcl .brand {
+  padding: 0 16px 0 0;
+}
+.layout-pcl .brand-logo {
+  width: 30px;
+  height: 30px;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.25));
+}
+.layout-pcl .brand-name {
+  color: #fff;
+  font-size: 15px;
+}
+.layout-pcl .brand-sub {
+  display: none;
+}
+.layout-pcl .nav {
+  flex-direction: row;
+  gap: 4px;
+  -webkit-app-region: no-drag;
+}
+.layout-pcl #nav {
+  margin: 0 auto;
+}
+.layout-pcl .nav-section-title {
+  display: none;
+}
+.layout-pcl .nav-item {
+  padding: 7px 15px;
+  border-radius: 20px;
+  color: rgba(255, 255, 255, 0.86);
+  gap: 7px;
+}
+.layout-pcl .nav-item svg.icon {
+  width: 16px;
+  height: 16px;
+}
+.layout-pcl .nav-item:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+.layout-pcl .nav-item.active {
+  background: #fff;
+  color: var(--accent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+.layout-pcl .nav-item.active svg.icon {
+  color: var(--accent);
+}
+.layout-pcl .nav-item.active::before {
+  display: none;
+}
+.layout-pcl .sidebar-spacer {
+  display: none;
+}
+.layout-pcl .tasks-mini {
+  position: fixed;
+  left: 18px;
+  bottom: 18px;
+  width: 260px;
+  margin: 0;
+  z-index: 50;
+  color: var(--text);
+}
+.layout-pcl .account-chip {
+  display: none;
+}
+.layout-pcl .window-controls button,
+.layout-pcl .sidebar .window-controls button {
+  color: rgba(255, 255, 255, 0.9);
+}
+.layout-pcl .sidebar .window-controls {
+  height: 54px;
+  -webkit-app-region: no-drag;
+}
+.layout-pcl .sidebar .window-controls button:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+.layout-pcl .titlebar {
+  height: 50px;
+  -webkit-app-region: no-drag;
+}
+.layout-pcl .titlebar-title {
+  font-size: 16px;
+}
+.layout-pcl .card {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.05);
+}
+.layout-pcl.light .card,
+.light.layout-pcl .card {
+  border-color: rgba(15, 23, 42, 0.06);
+}
+
+/* PCL style home: launch panel + content column */
+.pcl-home {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.pcl-launch {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 28px 22px 22px;
+  gap: 6px;
+  overflow: hidden;
+}
+.pcl-launch .head-bg {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 96px;
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.22), rgba(var(--accent-rgb), 0.04));
+}
+.pcl-launch > * {
+  position: relative;
+}
+.pcl-launch .avatar.xl {
+  width: 92px;
+  height: 92px;
+  border-radius: 18px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22);
+  border: 4px solid var(--bg-elev);
+  margin-bottom: 8px;
+}
+.pcl-launch .pname {
+  font-size: 19px;
+  font-weight: 800;
+}
+.pcl-launch .ptype {
+  font-size: 12.5px;
+  color: var(--text-3);
+  margin-bottom: 16px;
+}
+.pcl-launch .launch-main {
+  width: 100%;
+  height: 58px;
+  border-radius: 14px;
+  font-size: 17px;
+  flex-direction: column;
+  gap: 0;
+  line-height: 1.2;
+}
+.pcl-launch .launch-main small {
+  font-size: 11.5px;
+  font-weight: 600;
+  opacity: 0.8;
+  letter-spacing: 0;
+}
+.pcl-launch .row-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
+}
+.pcl-launch .hero-progress {
+  width: 100%;
+  margin-top: 10px;
+  text-align: left;
+}
+.pcl-launch .hero-progress .label {
+  color: var(--text-2);
+}
+
+/* =====================================================================
+   HMCL inspired: Material app bar in the accent colour, white drawer.
+   ===================================================================== */
+.layout-material .titlebar {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  z-index: 3;
+}
+.layout-material .titlebar .btn {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: none;
+}
+.layout-material .window-controls button {
+  color: rgba(255, 255, 255, 0.9);
+}
+.layout-material .window-controls button:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+.layout-material .sidebar {
+  width: 216px;
+  background: var(--bg-elev);
+  box-shadow: 1px 0 8px rgba(0, 0, 0, 0.08);
+  border-right: none;
+  padding-top: 0;
+}
+.layout-material .brand {
+  height: 52px;
+  margin: 0 -12px 10px;
+  padding: 0 22px;
+  background: var(--accent-dark);
+}
+.layout-material.platform-darwin .brand,
+.platform-darwin.layout-material .brand {
+  padding-left: 84px;
+}
+.layout-material.platform-darwin .sidebar,
+.platform-darwin.layout-material .sidebar {
+  padding-top: 0;
+}
+.layout-material .brand-name,
+.layout-material .brand-sub {
+  color: #fff;
+}
+.layout-material .brand-logo {
+  width: 28px;
+  height: 28px;
+}
+.layout-material .nav-item {
+  border-radius: 4px;
+}
+.layout-material .nav-item.active {
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--accent);
+}
+.layout-material .nav-item.active::before {
+  display: none;
+}
+.layout-material .card {
+  border-radius: 6px;
+  border: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+.layout-material .btn {
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  font-size: 13px;
+}
+.layout-material .hero {
+  border-radius: 6px;
+}
+.layout-material .play-btn {
+  border-radius: 6px;
+}
+
+/* =====================================================================
+   Prism inspired: compact toolbar on top, dense lists.
+   ===================================================================== */
+.layout-compact {
+  --radius: 6px;
+  --radius-sm: 4px;
+}
+.layout-compact body {
+  font-size: 13px;
+}
+.layout-compact .app {
+  flex-direction: column;
+}
+.layout-compact .sidebar {
+  width: 100%;
+  height: 44px;
+  flex-direction: row;
+  align-items: center;
+  padding: 0 0 0 10px;
+  gap: 2px;
+  border-right: none;
+  border-bottom: 1px solid var(--border);
+  -webkit-app-region: drag;
+}
+.layout-compact.platform-darwin .sidebar,
+.platform-darwin.layout-compact .sidebar {
+  padding-left: 80px;
+}
+.layout-compact .sidebar-drag,
+.layout-compact .brand-sub,
+.layout-compact .nav-section-title,
+.layout-compact .sidebar-spacer {
+  display: none;
+}
+.layout-compact .brand {
+  padding: 0 12px 0 0;
+  gap: 8px;
+}
+.layout-compact .brand-logo {
+  width: 24px;
+  height: 24px;
+}
+.layout-compact .brand-name {
+  font-size: 13.5px;
+}
+.layout-compact .nav {
+  flex-direction: row;
+  -webkit-app-region: no-drag;
+}
+.layout-compact .nav-item {
+  padding: 6px 10px;
+  border-radius: 5px;
+  gap: 6px;
+  font-size: 13px;
+}
+.layout-compact .nav-item svg.icon {
+  width: 15px;
+  height: 15px;
+}
+.layout-compact .nav-item.active::before {
+  display: none;
+}
+.layout-compact .tasks-mini {
+  position: fixed;
+  right: 14px;
+  bottom: 40px;
+  width: 260px;
+  z-index: 50;
+}
+.layout-compact .account-chip {
+  margin-left: auto;
+  width: auto;
+  padding: 3px 8px;
+  border-radius: 6px;
+  -webkit-app-region: no-drag;
+}
+.layout-compact .account-chip .sub,
+.layout-compact .account-chip > svg {
+  display: none;
+}
+.layout-compact .account-chip .avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+}
+.layout-compact .sidebar .window-controls {
+  height: 44px;
+  -webkit-app-region: no-drag;
+}
+.layout-compact .titlebar {
+  height: 40px;
+  -webkit-app-region: no-drag;
+}
+.layout-compact .titlebar-title {
+  font-size: 15px;
+}
+.layout-compact .page-host {
+  padding: 4px 18px 18px;
+}
+.layout-compact .hero {
+  min-height: 240px;
+  border-radius: 8px;
+}
+.layout-compact .hero-title {
+  font-size: 30px;
+}
+.layout-compact .grid.cols-auto {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+.layout-compact .inst-cover {
+  height: 84px;
+}
+.layout-compact .inst-cover .block-icon {
+  width: 48px;
+  height: 48px;
+}
+.layout-compact .inst-play {
+  top: 58px;
+}
+.layout-compact .card {
+  padding: 12px;
+}
+.layout-compact .btn {
+  height: 30px;
+  border-radius: 6px;
+  padding: 0 11px;
+}
+.layout-compact .play-btn,
+.layout-compact .hero-select {
+  height: 44px;
+  border-radius: 8px;
+}
+
+/* =====================================================================
+   BakaXL inspired: full-window artwork with frosted glass panels.
+   ===================================================================== */
+.layout-glass body {
+  background: #0b0f17;
+}
+.layout-glass .app {
+  background: transparent;
+}
+.layout-glass .sidebar {
+  background: rgba(10, 14, 22, 0.42);
+  backdrop-filter: blur(22px) saturate(1.4);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+.layout-glass.light .sidebar,
+.light.layout-glass .sidebar {
+  background: rgba(255, 255, 255, 0.5);
+}
+.layout-glass .card,
+.layout-glass .modal,
+.layout-glass .menu,
+.layout-glass .toast,
+.layout-glass .account-chip,
+.layout-glass .task-mini {
+  background: rgba(20, 26, 38, 0.5);
+  backdrop-filter: blur(20px) saturate(1.3);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+.layout-glass.light .card,
+.light.layout-glass .card,
+.layout-glass.light .modal,
+.light.layout-glass .modal {
+  background: rgba(255, 255, 255, 0.62);
+}
+.layout-glass .app-bg::after {
+  opacity: 0.25;
+}
+.layout-glass .hero {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.layout-glass .hero .hero-scene {
+  display: none;
+}
+.layout-glass .hero::after {
+  background: linear-gradient(90deg, rgba(6, 9, 14, 0.6), rgba(6, 9, 14, 0.05));
+}
+.layout-glass .input,
+.layout-glass .select,
+.layout-glass .textarea,
+.layout-glass .segmented {
+  background: rgba(0, 0, 0, 0.22);
+}
+
+/* Layout picker in settings */
+.layout-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  padding: 14px 0;
+}
+.layout-option {
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  padding: 8px;
+  cursor: pointer;
+  background: var(--bg);
+  transition: border-color 0.15s, transform 0.15s var(--ease);
+  text-align: left;
+}
+.layout-option:hover {
+  transform: translateY(-2px);
+}
+.layout-option.active {
+  border-color: var(--accent);
+}
+.layout-option .pv {
+  height: 78px;
+  border-radius: 7px;
+  overflow: hidden;
+  position: relative;
+  background: #e9eef5;
+}
+.layout-option .nm {
+  font-weight: 700;
+  font-size: 13px;
+  margin-top: 8px;
+}
+.layout-option .ds {
+  font-size: 11.5px;
+  color: var(--text-3);
+  margin-top: 2px;
+}
+.pv i {
+  position: absolute;
+  display: block;
+  border-radius: 3px;
+}
+
+/* Tips ("你知道吗") */
+.tip-card {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.tip-card .qi {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgba(var(--accent-rgb), 0.13);
+  color: var(--accent);
+  flex: none;
+}
+.tip-card .tip-text {
+  line-height: 1.65;
+  color: var(--text-2);
+  min-height: 46px;
+  animation: page-in 0.3s var(--ease);
+}
+
+/* 千万别点 effects */
+@keyframes ocl-shake {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  20% { transform: translate(-8px, 4px) rotate(-1deg); }
+  40% { transform: translate(7px, -5px) rotate(1deg); }
+  60% { transform: translate(-6px, -3px) rotate(-0.6deg); }
+  80% { transform: translate(5px, 6px) rotate(0.6deg); }
+}
+.fx-shake .app {
+  animation: ocl-shake 0.5s linear 3;
+}
+.fx-flip .app {
+  transform: rotate(180deg);
+  transition: transform 0.8s var(--ease);
+}
+.fx-rainbow {
+  animation: ocl-rainbow 3s linear infinite;
+}
+@keyframes ocl-rainbow {
+  to { filter: hue-rotate(360deg); }
+}
+.fx-tiny .app {
+  transform: scale(0.6);
+  transition: transform 0.6s var(--ease);
+}
+.fx-gray {
+  filter: grayscale(1);
+}
+.fx-block {
+  position: fixed;
+  top: -60px;
+  width: 40px;
+  height: 40px;
+  z-index: 400;
+  pointer-events: none;
+  animation: fx-fall linear forwards;
+}
+@keyframes fx-fall {
+  to { transform: translateY(calc(100vh + 120px)) rotate(540deg); }
+}

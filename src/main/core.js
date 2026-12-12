@@ -23,6 +23,11 @@ const core = {
   instances: require('./minecraft/instances'),
   loaders: require('./minecraft/loaders'),
   launcher: require('./minecraft/launch'),
+  modrinth: null, // set below
+  local: null,
+  sync: null,
+  optimizer: null,
+  network: null,
   plugins: null, // set in main.js (avoid circular require)
   ipc: null, // set in ipc.js
   mainWindow: null,
@@ -35,5 +40,10 @@ const core = {
     core.send('toast', { message, type });
   },
 };
+
+core.modrinth = require('./content/modrinth').createModrinth(core);
+core.local = require('./content/local').createLocal(core);
+core.sync = require('./content/sync').createSync(core);
+core.optimizer = require('./optimize').createOptimizer(core);
 
 module.exports = core;

@@ -1,15 +1,16 @@
 import { h, html, esc } from '../dom.js';
 import { icon } from '../icons.js';
-import { t, setLanguage, LANGUAGES } from '../i18n.js';
+import { t, setLanguage, LANGUAGES, getLanguage } from '../i18n.js';
 import { store, invoke } from '../store.js';
 import { toggle, segmented, select, settingRow, toast, errorMessage } from '../ui.js';
-import { applyTheme, ACCENTS } from '../theme.js';
+import { ACCENTS, LAYOUTS, THEMES, presetPatch, previewHtml } from '../theme.js';
 import { settingsSections } from '../plugin-host.js';
 import { rerender } from '../router.js';
 
 export function renderSettings(el, params = {}) {
   const sections = [
-    { id: 'general', icon: 'palette', title: t('settings.general'), render: general },
+    { id: 'general', icon: 'settings', title: t('settings.general'), render: general },
+    { id: 'appearance', icon: 'palette', title: t('settings.appearance'), render: appearance },
     { id: 'game', icon: 'cube', title: t('settings.game'), render: game },
     { id: 'java', icon: 'coffee', title: 'Java', render: java },
     { id: 'download', icon: 'download', title: t('settings.download'), render: download },
@@ -78,6 +79,64 @@ function general(c) {
       ),
     }),
     settingRow({
+      title: t('settings.afterLaunch'),
+      desc: t('settings.afterLaunchDesc'),
+      control: select(
+        [
+          { value: 'keep', label: t('settings.keepOpen') },
+          { value: 'hide', label: t('settings.hide') },
+          { value: 'close', label: t('settings.closeLauncher') },
+        ],
+        cfg().afterLaunch,
+        (v) => patch({ afterLaunch: v })
+      ),
+    })
+  );
+}
+
+function appearance(c) {
+  const en = getLanguage() !== 'zh-CN';
+  const presets = h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '8px', padding: '4px 0 14px' } });
+  for (const th of THEMES.values()) {
+    presets.append(
+      h(
+        'button',
+        {
+          class: `btn sm ${cfg().theme.preset === th.id ? 'primary' : ''}`,
+          onclick: async () => {
+            await patch(presetPatch(th.id));
+            rerender();
+          },
+        },
+        h('span', { style: { width: '10px', height: '10px', borderRadius: '50%', background: th.accent, display: 'inline-block', boxShadow: '0 0 0 2px rgba(255,255,255,.6)' } }),
+        th.name
+      )
+    );
+  }
+  c.append(h('div', { class: 'small faint' }, t('settings.presetsDesc')), presets);
+
+  const picker = h('div', { class: 'layout-picker' });
+  for (const l of LAYOUTS.values()) {
+    picker.append(
+      h(
+        'div',
+        {
+          class: `layout-option ${(cfg().ui || {}).layout === l.id ? 'active' : ''}`,
+          onclick: async () => {
+            await patch({ ui: { layout: l.id } });
+            rerender();
+          },
+        },
+        h('div', { class: 'pv', html: previewHtml(l) }),
+        h('div', { class: 'nm' }, en ? l.nameEn || l.name : l.name),
+        h('div', { class: 'ds' }, en ? l.descEn || l.desc || '' : l.desc || '')
+      )
+    );
+  }
+  c.append(h('div', { class: 'setting-row', style: { paddingBottom: 0 } }, h('div', { class: 'label' }, h('div', { class: 't' }, t('settings.layout')), h('div', { class: 'd' }, t('settings.layoutDesc')))), picker);
+
+  c.append(
+    settingRow({
       title: t('settings.theme'),
       control: segmented(
         [
@@ -86,10 +145,7 @@ function general(c) {
           { value: 'system', label: t('settings.system'), icon: 'monitor' },
         ],
         cfg().theme.mode,
-        async (v) => {
-          await patch({ theme: { mode: v } });
-          applyTheme(store.config.theme);
-        }
+        (v) => patch({ theme: { mode: v } })
       ),
     })
   );
@@ -103,7 +159,6 @@ function general(c) {
           style: { background: a },
           onclick: async () => {
             await patch({ theme: { accent: a } });
-            applyTheme(store.config.theme);
             drawSw();
           },
         })
@@ -112,27 +167,38 @@ function general(c) {
     const custom = h('input', { type: 'color', value: cfg().theme.accent });
     custom.addEventListener('change', async () => {
       await patch({ theme: { accent: custom.value } });
-      applyTheme(store.config.theme);
       drawSw();
     });
     sw.append(h('label', { class: `swatch custom ${ACCENTS.includes(cfg().theme.accent) ? '' : 'active'}`, title: t('settings.customColor') }, custom));
   };
   drawSw();
+  c.append(settingRow({ title: t('settings.accent'), desc: t('settings.accentDesc'), control: sw }));
+
+  const bg = (cfg().ui && cfg().ui.background) || { type: 'none' };
+  const dim = h('input', { class: 'range', type: 'range', min: 0, max: 0.9, step: 0.05, value: bg.dim != null ? bg.dim : 0.55 });
+  dim.addEventListener('change', () => patch({ ui: { background: { dim: parseFloat(dim.value) } } }));
   c.append(
-    settingRow({ title: t('settings.accent'), desc: t('settings.accentDesc'), control: sw }),
     settingRow({
-      title: t('settings.afterLaunch'),
-      desc: t('settings.afterLaunchDesc'),
-      control: select(
+      title: t('settings.background'),
+      desc: t('settings.backgroundDesc'),
+      control: segmented(
         [
-          { value: 'keep', label: t('settings.keepOpen') },
-          { value: 'hide', label: t('settings.hide') },
-          { value: 'close', label: t('settings.closeLauncher') },
+          { value: 'none', label: t('settings.bgNone') },
+          { value: 'scene', label: t('settings.bgScene') },
+          { value: 'image', label: t('settings.bgImage') },
         ],
-        cfg().afterLaunch,
-        (v) => patch({ afterLaunch: v })
+        bg.type || 'none',
+        async (v) => {
+          if (v === 'image') {
+            const p = await invoke('dialog:openFile', { filters: [{ name: 'Image', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }] });
+            if (!p) return rerender();
+            return patch({ ui: { background: { type: 'image', path: p } } });
+          }
+          return patch({ ui: { background: { type: v } } });
+        }
       ),
-    })
+    }),
+    settingRow({ title: t('settings.bgDim'), control: dim })
   );
 }
 

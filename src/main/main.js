@@ -49,6 +49,19 @@ function resolveOcUrl(url) {
     const file = path.resolve(RENDERER_DIR, rel || 'index.html');
     return file.startsWith(path.resolve(RENDERER_DIR)) ? file : null;
   }
+  if (u.host === 'bg') {
+    const p = config.get('ui.background.path');
+    return p && fs.existsSync(p) ? p : null;
+  }
+  if (u.host === 'instfile') {
+    // oc://instfile/<instanceId>/<kind>/<file>
+    const [id, kind, ...rest] = rel.split('/');
+    try {
+      return core.local.resolve(id, kind, rest.join('/'));
+    } catch (_) {
+      return null;
+    }
+  }
   if (u.host === 'plugin') {
     const [id, ...rest] = rel.split('/');
     return core.plugins ? core.plugins.resolveFile(id, rest.join('/')) : null;
@@ -161,14 +174,15 @@ async function bootstrap() {
     Menu.setApplicationMenu(null);
   }
 
-  // Load plugins before the window so their hooks and IPC are ready.
-  try {
-    await core.plugins.loadAll();
-  } catch (err) {
-    log.error('plugin loading failed', err);
-  }
+  core.optimizer.install();
 
+  // Fast start-up: open the window right away and load plugins in parallel.
+  // Anything that depends on plugins (renderer entries, launching) awaits
+  // core.pluginsReady, so nothing observes a half-loaded plugin set.
   createWindow();
+  core.pluginsReady = core.plugins.loadAll().catch((err) => log.error('plugin loading failed', err));
+  await core.pluginsReady;
+  if (config.get('network.enabled') && config.get('network.acceptedTerms') >= core.network.TERMS_VERSION) core.network.connect().catch(() => {});
   await core.hooks.emit('app:ready', core);
 }
 

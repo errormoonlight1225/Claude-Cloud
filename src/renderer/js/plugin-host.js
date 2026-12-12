@@ -7,7 +7,7 @@ import { store, invoke, onEvent } from './store.js';
 import * as router from './router.js';
 import * as ui from './ui.js';
 import { blockSvg } from './blocks.js';
-import { applyTheme } from './theme.js';
+import { applyTheme, applyUi, registerLayout, registerTheme, presetPatch, LAYOUTS, THEMES } from './theme.js';
 
 const widgets = new Map();
 const settings = new Map();
@@ -35,6 +35,8 @@ function scopedApi(id) {
         widgets.set(key, { ...w, owner: id });
         return own(() => widgets.delete(key));
       },
+      registerTheme: (theme) => own(registerTheme({ ...theme, owner: id })),
+      registerLayout: (layout) => own(registerLayout({ ...layout, owner: id })),
       addSettingsSection: (s) => {
         const key = `${id}:${s.id || settings.size}`;
         settings.set(key, { ...s, id: key.replace(/[^a-z0-9-]/gi, '-'), owner: id });
@@ -68,6 +70,19 @@ const OpenCraft = {
     },
     registerIcon,
     applyTheme,
+    applyUi,
+    registerTheme,
+    registerLayout,
+    layouts: () => [...LAYOUTS.values()],
+    themes: () => [...THEMES.values()],
+    /** Switch (and persist) the active theme preset – plugins may change the theme. */
+    applyPreset: (presetId) => {
+      const patch = presetPatch(presetId);
+      if (!patch) throw new Error(`Unknown theme ${presetId}`);
+      return store.patchConfig(patch);
+    },
+    /** Switch (and persist) the layout. */
+    setLayout: (layoutId) => store.patchConfig({ ui: { layout: layoutId } }),
   },
   i18n: { add: addTranslations, language: getLanguage },
   /**

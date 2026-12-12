@@ -71,6 +71,9 @@ const BMCLAPI_RULES = [
   ['https://meta.fabricmc.net', 'https://bmclapi2.bangbang93.com/fabric-meta'],
   ['https://maven.minecraftforge.net', 'https://bmclapi2.bangbang93.com/maven'],
   ['https://files.minecraftforge.net/maven', 'https://bmclapi2.bangbang93.com/maven'],
+  ['https://maven.neoforged.net/releases', 'https://bmclapi2.bangbang93.com/maven'],
+  ['https://api.modrinth.com', 'https://mod.mcimirror.top/modrinth'],
+  ['https://cdn.modrinth.com', 'https://mod.mcimirror.top'],
 ];
 
 function bmclapiRewriter(url) {
@@ -217,9 +220,18 @@ function readAll(res) {
 /** Perform a request and buffer the body. */
 async function request(url, opts = {}) {
   const target = opts.noRewrite ? url : rewrite(url);
-  const { status, headers, res } = await openRequest(target, opts);
-  const body = await readAll(res);
-  return { status, headers, body, url: target };
+  try {
+    const { status, headers, res } = await openRequest(target, opts);
+    const body = await readAll(res);
+    if (target !== url && status >= 500) throw new HttpError(status, target);
+    return { status, headers, body, url: target };
+  } catch (err) {
+    // Mirror failed – fall back to the original URL once.
+    if (target === url) throw err;
+    log.warn(`mirror failed (${err.message}), falling back to ${url}`);
+    const { status, headers, res } = await openRequest(url, opts);
+    return { status, headers, body: await readAll(res), url };
+  }
 }
 
 async function getJSON(url, opts = {}) {
