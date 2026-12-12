@@ -56,7 +56,7 @@ OpenCraft.definePlugin('jvm-optimizer', (api, oc) => {
     id: 'stats',
     title: t('jvmopt.title'),
     render(el) {
-      const line = h('div', { class: 'row muted' }, oc.html(`<span class="badge accent">${oc.icon('zap')}GC</span>`), h('span', {}, '…'));
+      const line = h('div', { class: 'muted' }, h('span', {}, '…'));
       el.append(line);
       const draw = (s) => (line.lastChild.textContent = t('jvmopt.widget', { n: s.launches, p: (s.preset || 'g1').toUpperCase() }));
       api.invoke('stats').then(draw);

@@ -30,8 +30,8 @@
   --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.5);
   --radius: 8px;
   --radius-sm: 6px;
-  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei',
-    'Noto Sans CJK SC', 'Source Han Sans SC', Ubuntu, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font: 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Hiragino Sans GB', 'Noto Sans CJK SC', 'Source Han Sans SC',
+    'Segoe UI', -apple-system, BlinkMacSystemFont, Ubuntu, Roboto, Arial, sans-serif;
   --mono: 'SF Mono', Menlo, Consolas, 'Cascadia Mono', 'Ubuntu Mono', 'DejaVu Sans Mono', monospace;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -65,7 +65,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);
-  font-size: 13.5px;
+  font-size: 13px;
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }
@@ -2601,5 +2601,10 @@ svg.icon {
   margin-bottom: 12px;
 }
 .page-actions:empty {
+  display: none;
+}
+
+/* Text buttons carry no icon: launchers keep buttons plain. */
+.btn:not(.icon-only) > svg.icon {
   display: none;
 }

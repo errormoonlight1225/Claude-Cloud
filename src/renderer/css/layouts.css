@@ -1078,3 +1078,104 @@
 .layout-bakaxl .nav-item.active svg.icon {
   color: #fff;
 }
+
+/* ---------------------------------------------------------------------
+   PCL CE, plain variant: light title bar, text tabs, flat cards
+   --------------------------------------------------------------------- */
+.layout-pcl.light {
+  --bg: #f2f3f5;
+  --bg-elev: #ffffff;
+  --border: #e3e5e8;
+}
+.layout-pcl .sidebar {
+  height: 44px;
+  background: var(--bg-elev);
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+}
+.layout-pcl:not(.light) .sidebar {
+  background: var(--sidebar);
+}
+.layout-pcl .brand-name {
+  display: none;
+}
+.layout-pcl .brand-logo {
+  width: 22px;
+  height: 22px;
+}
+.layout-pcl .nav-item {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 0;
+  color: var(--text-2);
+  font-weight: 400;
+  font-size: 13.5px;
+}
+.layout-pcl .nav-item svg.icon {
+  display: none;
+}
+.layout-pcl .nav-item:hover {
+  background: none;
+  color: var(--text);
+}
+.layout-pcl .nav-item.active {
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+}
+.layout-pcl .nav-item.active::before {
+  display: block;
+  content: '';
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: auto;
+  bottom: 0;
+  width: auto;
+  height: 2px;
+  border-radius: 0;
+  background: var(--accent);
+}
+.layout-pcl .window-controls button {
+  color: var(--text-2);
+}
+.layout-pcl .window-controls button:hover {
+  background: var(--bg-hover);
+}
+.layout-pcl .card {
+  box-shadow: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.layout-pcl .card > .section-title:first-child,
+.layout-pcl .card-title {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.layout-pcl .side-tabs {
+  background: var(--bg-elev);
+  border-right: 1px solid var(--border);
+}
+.layout-pcl .side-tab svg.icon {
+  color: var(--text-3);
+}
+.layout-pcl .side-tab.active svg.icon {
+  color: var(--accent);
+}
+.layout-pcl .pcl-side {
+  background: var(--bg-elev);
+  border-right: 1px solid var(--border);
+}
+.layout-pcl .pcl-launch-btn {
+  border-radius: 4px;
+}
+.layout-pcl .btn {
+  border-radius: 4px;
+}
+
+/* Everywhere: no lifted cards */
+.layout-prism .card,
+.layout-bakaxl .card {
+  box-shadow: none;
+}
