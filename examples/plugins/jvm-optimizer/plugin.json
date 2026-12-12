@@ -1,0 +1,12 @@
+{
+  "id": "jvm-optimizer",
+  "name": "JVM 性能优化",
+  "version": "1.0.0",
+  "description": "在游戏启动前自动注入经过调优的 G1GC / ZGC 参数，减少卡顿。演示了 launch:before 钩子、插件设置与首页小组件。",
+  "author": "Open Craft Team",
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "icon": "icon.svg",
+  "permissions": ["launch", "ui"],
+  "tags": ["performance"]
+}

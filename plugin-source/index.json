@@ -1,0 +1,104 @@
+{
+  "name": "Open Craft 示例源",
+  "description": "Official example plugins for Open Craft Launcher",
+  "plugins": [
+    {
+      "id": "fabric-loader",
+      "name": "Fabric Loader",
+      "version": "1.0.0",
+      "description": "为启动器添加 Fabric 模组加载器支持：选择游戏版本后即可一键安装任意 Fabric Loader 版本。",
+      "author": "Open Craft Team",
+      "homepage": "https://fabricmc.net/",
+      "tags": [
+        "loader",
+        "mods"
+      ],
+      "permissions": [
+        "network",
+        "fs"
+      ],
+      "icon": "plugins/fabric-loader.svg",
+      "download": "plugins/fabric-loader-1.0.0.ocplugin",
+      "sha256": "acd3b2b4bcdb315ae9e4b890473b55ce4716e666f29a8eb661c52a27f54e80e9",
+      "size": 1293
+    },
+    {
+      "id": "jvm-optimizer",
+      "name": "JVM 性能优化",
+      "version": "1.0.0",
+      "description": "在游戏启动前自动注入经过调优的 G1GC / ZGC 参数，减少卡顿。演示了 launch:before 钩子、插件设置与首页小组件。",
+      "author": "Open Craft Team",
+      "homepage": "",
+      "tags": [
+        "performance"
+      ],
+      "permissions": [
+        "launch",
+        "ui"
+      ],
+      "icon": "plugins/jvm-optimizer.svg",
+      "download": "plugins/jvm-optimizer-1.0.0.ocplugin",
+      "sha256": "43068e0aeec005a819607559be156008805711aa811bf0a70ae2311715ccd004",
+      "size": 2897
+    },
+    {
+      "id": "quilt-loader",
+      "name": "Quilt Loader",
+      "version": "1.0.0",
+      "description": "为启动器添加 Quilt 模组加载器支持，兼容大部分 Fabric 模组。",
+      "author": "Open Craft Team",
+      "homepage": "https://quiltmc.org/",
+      "tags": [
+        "loader",
+        "mods"
+      ],
+      "permissions": [
+        "network",
+        "fs"
+      ],
+      "icon": "plugins/quilt-loader.svg",
+      "download": "plugins/quilt-loader-1.0.0.ocplugin",
+      "sha256": "ff0b60eb6eaf748c957d82b1d9a662eb04687e1486ba0a871e5e841f08e9d2d3",
+      "size": 1156
+    },
+    {
+      "id": "theme-sakura",
+      "name": "樱花主题",
+      "version": "1.0.0",
+      "description": "柔和的樱花粉配色，并在侧边栏加入缓缓飘落的花瓣。纯 CSS 主题插件示例。",
+      "author": "Open Craft Team",
+      "homepage": "",
+      "tags": [
+        "theme"
+      ],
+      "permissions": [
+        "ui"
+      ],
+      "icon": "plugins/theme-sakura.svg",
+      "download": "plugins/theme-sakura-1.0.0.ocplugin",
+      "sha256": "c4922a604f51bc88e9ebcb0fe871aefadff08aefa572f9bee21d672306d3838a",
+      "size": 1447
+    },
+    {
+      "id": "toolbox",
+      "name": "开发者工具箱",
+      "version": "1.0.0",
+      "description": "添加一个“工具箱”页面：查看系统信息、统计磁盘占用、清理缓存，并能在实例目录中直接执行命令。演示插件的完全系统权限。",
+      "author": "Open Craft Team",
+      "homepage": "",
+      "tags": [
+        "tools"
+      ],
+      "permissions": [
+        "system",
+        "fs",
+        "process",
+        "ui"
+      ],
+      "icon": "plugins/toolbox.svg",
+      "download": "plugins/toolbox-1.0.0.ocplugin",
+      "sha256": "3376c689d63258d81597121c7e8780f2125979df78a9569702b2ba992e5b9e4c",
+      "size": 3735
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "toolbox",
+  "name": "开发者工具箱",
+  "version": "1.0.0",
+  "description": "添加一个“工具箱”页面：查看系统信息、统计磁盘占用、清理缓存，并能在实例目录中直接执行命令。演示插件的完全系统权限。",
+  "author": "Open Craft Team",
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "icon": "icon.svg",
+  "permissions": ["system", "fs", "process", "ui"],
+  "tags": ["tools"]
+}

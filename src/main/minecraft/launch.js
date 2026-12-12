@@ -1,0 +1,335 @@
+'use strict';
+/**
+ * Builds the Java command line and launches the game.
+ */
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
+const EventEmitter = require('events');
+const paths = require('../paths');
+const config = require('../config');
+const hooks = require('../hooks');
+const tasks = require('../tasks');
+const platform = require('../platform');
+const versions = require('./versions');
+const installer = require('./install');
+const java = require('./java');
+const accounts = require('./accounts');
+const instances = require('./instances');
+const loaders = require('./loaders');
+const log = require('../logger').scope('launch');
+
+const LAUNCHER_NAME = 'OpenCraftLauncher';
+const LAUNCHER_VERSION = '1.0.0';
+
+const events = new EventEmitter();
+const running = new Map(); // instanceId -> { proc, startedAt, logs: [] }
+
+function splitArgs(str) {
+  if (!str) return [];
+  const out = [];
+  const re = /"([^"]*)"|'([^']*)'|(\S+)/g;
+  let m;
+  while ((m = re.exec(str))) out.push(m[1] != null ? m[1] : m[2] != null ? m[2] : m[3]);
+  return out;
+}
+
+function substitute(str, vars) {
+  return str.replace(/\$\{([^}]+)\}/g, (all, key) => (vars[key] != null ? String(vars[key]) : all));
+}
+
+function collectArgs(list, features, env) {
+  const out = [];
+  for (const a of list || []) {
+    if (typeof a === 'string') out.push(a);
+    else if (a && platform.rulesAllow(a.rules, features, env)) {
+      if (Array.isArray(a.value)) out.push(...a.value);
+      else if (a.value != null) out.push(a.value);
+    }
+  }
+  return out;
+}
+
+/**
+ * Pure function: compute the full argument list.
+ * @returns {{ jvmArgs: string[], gameArgs: string[], mainClass: string, classpath: string[], vars: object }}
+ */
+function buildArguments(opts) {
+  const { version, auth, gameDir, nativesDir, assetsDir, gameAssets, librariesDir, classpath, memory, resolution } = opts;
+  const env = opts.env || {};
+  const sep = env.os === 'windows' || (!env.os && process.platform === 'win32') ? ';' : ':';
+  const features = {
+    is_demo_user: false,
+    has_custom_resolution: !!(resolution && resolution.width && resolution.height && !resolution.fullscreen),
+    has_quick_plays_support: false,
+    is_quick_play_singleplayer: false,
+    is_quick_play_multiplayer: false,
+    is_quick_play_realms: false,
+  };
+
+  const vars = {
+    auth_player_name: auth.name,
+    version_name: version.id,
+    game_directory: gameDir,
+    assets_root: assetsDir,
+    game_assets: gameAssets || assetsDir,
+    assets_index_name: (version.assetIndex && version.assetIndex.id) || version.assets || 'legacy',
+    auth_uuid: auth.uuid,
+    auth_access_token: auth.accessToken,
+    auth_session: `token:${auth.accessToken}:${auth.uuid}`,
+    auth_xuid: auth.xuid || '',
+    clientid: '',
+    user_type: auth.userType,
+    user_properties: '{}',
+    version_type: opts.versionType || version.type || 'release',
+    natives_directory: nativesDir,
+    launcher_name: LAUNCHER_NAME,
+    launcher_version: LAUNCHER_VERSION,
+    classpath: classpath.join(sep),
+    classpath_separator: sep,
+    library_directory: librariesDir,
+    primary_jar: classpath[classpath.length - 1] || '',
+    resolution_width: resolution ? resolution.width : 854,
+    resolution_height: resolution ? resolution.height : 480,
+  };
+
+  let jvm;
+  let game;
+  if (version.arguments) {
+    jvm = collectArgs(version.arguments.jvm, features, env);
+    game = collectArgs(version.arguments.game, features, env);
+  } else {
+    jvm = [];
+    const osName = env.os || platform.osName();
+    if (osName === 'osx') jvm.push('-XstartOnFirstThread');
+    if (osName === 'windows') jvm.push('-XX:HeapDumpPath=MojangTricksIntelDriversForPerformance_javaw.exe_minecraft.exe.heapdump');
+    if ((env.arch || process.arch) === 'ia32') jvm.push('-Xss1M');
+    jvm.push('-Djava.library.path=${natives_directory}', '-cp', '${classpath}');
+    game = splitArgs(version.minecraftArguments || '');
+    if (features.has_custom_resolution) game.push('--width', '${resolution_width}', '--height', '${resolution_height}');
+  }
+  if (resolution && resolution.fullscreen) game.push('--fullscreen');
+
+  const pre = [];
+  if (memory) {
+    if (memory.min) pre.push(`-Xms${memory.min}M`);
+    if (memory.max) pre.push(`-Xmx${memory.max}M`);
+  }
+  if (opts.logConfig && version.logging && version.logging.client) {
+    pre.push(version.logging.client.argument.replace('${path}', opts.logConfig));
+  }
+  pre.push('-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8');
+  pre.push(...splitArgs(opts.extraJvmArgs));
+  // Some old versions do not pass natives through version json args
+  if (!jvm.some((a) => a.includes('java.library.path'))) pre.push('-Djava.library.path=${natives_directory}');
+
+  const extraGame = splitArgs(opts.extraGameArgs);
+  if (opts.server) {
+    const [host, port] = opts.server.split(':');
+    extraGame.push('--server', host, '--port', port || '25565');
+  }
+
+  return {
+    jvmArgs: [...pre, ...jvm].map((a) => substitute(a, vars)),
+    gameArgs: [...game, ...extraGame].map((a) => substitute(a, vars)),
+    mainClass: version.mainClass,
+    classpath,
+    vars,
+  };
+}
+
+function pushLog(instanceId, line, stream) {
+  const r = running.get(instanceId);
+  let level = 'info';
+  if (/\b(ERROR|FATAL|SEVERE)\b|Exception|^\s+at /.test(line)) level = 'error';
+  else if (/\bWARN(ING)?\b/.test(line)) level = 'warn';
+  else if (stream === 'stderr') level = 'warn';
+  const entry = { t: Date.now(), line, level };
+  if (r) {
+    r.logs.push(entry);
+    if (r.logs.length > 5000) r.logs.splice(0, r.logs.length - 5000);
+  }
+  events.emit('log', { instanceId, ...entry });
+}
+
+/** Make sure the instance's version (incl. loader) exists locally. */
+async function ensureVersion(inst, task) {
+  if (inst.versionId && fs.existsSync(paths.versionJson(inst.versionId))) return inst;
+  if (inst.loader && inst.loader.type && inst.loader.type !== 'vanilla') {
+    const provider = loaders.get(inst.loader.type);
+    if (!provider) throw new Error(`LOADER_MISSING:${inst.loader.type}`);
+    task.update({ stage: 'loader', progress: null });
+    await versions.getVersionJson(inst.mcVersion);
+    const versionId = await provider.install(inst.mcVersion, inst.loader.version, { task, core: require('../core') });
+    return instances.update(inst.id, { versionId });
+  }
+  if (!inst.versionId) return instances.update(inst.id, { versionId: inst.mcVersion });
+  return inst;
+}
+
+async function launch(instanceId) {
+  if (running.has(instanceId)) throw new Error('ALREADY_RUNNING');
+  let inst = instances.get(instanceId);
+  if (!inst) throw new Error('Instance not found');
+  const accountId = config.get('selectedAccount');
+  if (!accountId || !accounts.get(accountId)) throw new Error('NO_ACCOUNT');
+
+  const task = tasks.create(inst.name, { kind: 'launch', instanceId });
+  try {
+    inst = await ensureVersion(inst, task);
+    const version = await installer.installVersion(inst.versionId, { task });
+
+    task.update({ stage: 'java', progress: null, detail: '' }, true);
+    const arch = installer.effectiveArch(version);
+    const javaInfo = await java.resolveJava(version, { javaPath: inst.javaPath, arch, task });
+
+    task.update({ stage: 'auth', progress: null }, true);
+    const auth = await accounts.getLaunchAuth(accountId);
+
+    task.update({ stage: 'prepare', progress: null }, true);
+    const gameDir = instances.dirOf(inst.id);
+    fs.mkdirSync(gameDir, { recursive: true });
+    const nativesDir = paths.nativesDir(version.id);
+    installer.extractNatives(version, nativesDir, { arch });
+    const gameAssets = installer.prepareLegacyAssets(version, gameDir);
+
+    const libs = installer.resolveLibraries(version, { arch });
+    const classpath = libs.classpath.map((l) => l.path).filter((p) => fs.existsSync(p));
+    classpath.push(paths.versionJar(version.jar || version.id));
+
+    const logConfig =
+      version.logging && version.logging.client && version.logging.client.file
+        ? path.join(paths.assets(), 'log_configs', version.logging.client.file.id)
+        : null;
+
+    const memory = inst.memory || config.get('memory');
+    const resolution = inst.resolution || config.get('resolution');
+    const built = buildArguments({
+      version,
+      auth,
+      gameDir,
+      nativesDir,
+      assetsDir: paths.assets(),
+      gameAssets,
+      librariesDir: paths.libraries(),
+      classpath,
+      memory,
+      resolution,
+      logConfig,
+      extraJvmArgs: [config.get('jvmArgs'), inst.jvmArgs].filter(Boolean).join(' '),
+      extraGameArgs: [config.get('gameArgs'), inst.gameArgs].filter(Boolean).join(' '),
+      server: inst.server,
+    });
+
+    let ctx = {
+      instance: inst,
+      version,
+      auth: { ...auth },
+      java: javaInfo.path,
+      javaInfo,
+      arch,
+      jvmArgs: built.jvmArgs,
+      mainClass: built.mainClass,
+      gameArgs: built.gameArgs,
+      cwd: gameDir,
+      env: { ...process.env },
+    };
+    task.update({ stage: 'hooks' }, true);
+    ctx = await hooks.emit('launch:before', ctx, [], { strict: true });
+
+    const args = [...ctx.jvmArgs, ctx.mainClass, ...ctx.gameArgs];
+    const masked = args.map((a) => (auth.accessToken && auth.accessToken.length > 4 && a.includes(auth.accessToken) ? a.split(auth.accessToken).join('********') : a));
+    log.info('launching', ctx.java, masked.join(' '));
+
+    task.update({ stage: 'start' }, true);
+    const afterLaunch = config.get('afterLaunch');
+    const detached = afterLaunch === 'close';
+    const proc = spawn(ctx.java, args, {
+      cwd: ctx.cwd,
+      env: ctx.env,
+      windowsHide: true,
+      detached,
+      stdio: detached ? 'ignore' : 'pipe',
+    });
+
+    const rec = { proc, startedAt: Date.now(), logs: [], instanceId: inst.id };
+    running.set(inst.id, rec);
+    pushLog(inst.id, `[Open Craft] ${ctx.java}`, 'stdout');
+    pushLog(inst.id, `[Open Craft] ${masked.join(' ')}`, 'stdout');
+
+    const lineReader = (stream, name) => {
+      let buf = '';
+      stream.setEncoding('utf8');
+      stream.on('data', (d) => {
+        buf += d;
+        let idx;
+        while ((idx = buf.indexOf('\n')) !== -1) {
+          pushLog(inst.id, buf.slice(0, idx).replace(/\r$/, ''), name);
+          buf = buf.slice(idx + 1);
+        }
+      });
+      stream.on('end', () => buf && pushLog(inst.id, buf, name));
+    };
+    if (proc.stdout) lineReader(proc.stdout, 'stdout');
+    if (proc.stderr) lineReader(proc.stderr, 'stderr');
+
+    proc.on('error', (err) => {
+      pushLog(inst.id, `[Open Craft] Failed to start Java: ${err.message}`, 'stderr');
+    });
+    proc.on('exit', (code, signal) => {
+      const played = Date.now() - rec.startedAt;
+      running.delete(inst.id);
+      try {
+        const cur = instances.get(inst.id);
+        if (cur) instances.update(inst.id, { playTime: (cur.playTime || 0) + played });
+      } catch (_) {
+        /* ignore */
+      }
+      pushLog(inst.id, `[Open Craft] Game exited with code ${code}${signal ? ' (' + signal + ')' : ''}`, code ? 'stderr' : 'stdout');
+      events.emit('exit', { instanceId: inst.id, code, signal, crashed: code !== 0 && !signal });
+      hooks.emit('game:exit', { instance: inst, code, signal, logs: rec.logs });
+    });
+
+    instances.update(inst.id, { lastPlayed: Date.now() });
+    events.emit('start', { instanceId: inst.id, pid: proc.pid });
+    await hooks.emit('launch:after', { instance: inst, process: proc, ctx });
+    if (detached) proc.unref();
+    task.done();
+    return { pid: proc.pid };
+  } catch (err) {
+    log.error('launch failed', err);
+    task.fail(err);
+    throw err;
+  }
+}
+
+function kill(instanceId) {
+  const r = running.get(instanceId);
+  if (r) r.proc.kill();
+}
+
+function listRunning() {
+  return [...running.values()].map((r) => ({ instanceId: r.instanceId, pid: r.proc.pid, startedAt: r.startedAt }));
+}
+
+function getLogs(instanceId) {
+  const r = running.get(instanceId);
+  return r ? r.logs : [];
+}
+
+/** Install a version + optional loader without launching (used on instance creation). */
+async function installInstance(instanceId) {
+  let inst = instances.get(instanceId);
+  const task = tasks.create(inst.name, { kind: 'install', instanceId });
+  try {
+    inst = await ensureVersion(inst, task);
+    await installer.installVersion(inst.versionId, { task });
+    task.done();
+    return inst;
+  } catch (err) {
+    task.fail(err);
+    throw err;
+  }
+}
+
+module.exports = { events, buildArguments, splitArgs, substitute, launch, kill, listRunning, getLogs, installInstance };

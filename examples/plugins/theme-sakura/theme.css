@@ -1,0 +1,47 @@
+/* Sakura theme – plugin stylesheets may override any CSS variable.
+   !important is required to win over the accent colour set inline. */
+:root {
+  --accent: #ff8fb8 !important;
+  --accent-rgb: 255, 143, 184 !important;
+  --accent-contrast: #3a0b1f !important;
+}
+:root:not(.light) {
+  --bg: #120d12;
+  --bg-elev: #1b141b;
+  --bg-elev-2: #221922;
+  --sidebar: #0e0a0e;
+}
+:root.light {
+  --bg: #fdf5f8;
+  --sidebar: #f8e8ee;
+}
+.sidebar {
+  overflow: hidden;
+}
+.sidebar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(ellipse 5px 3px at 20% 10%, rgba(255, 170, 200, 0.55), transparent 70%),
+    radial-gradient(ellipse 4px 3px at 70% 30%, rgba(255, 190, 210, 0.45), transparent 70%),
+    radial-gradient(ellipse 5px 3px at 40% 55%, rgba(255, 160, 195, 0.5), transparent 70%),
+    radial-gradient(ellipse 3px 2px at 85% 75%, rgba(255, 200, 220, 0.45), transparent 70%),
+    radial-gradient(ellipse 4px 3px at 10% 85%, rgba(255, 175, 205, 0.45), transparent 70%);
+  background-size: 100% 50%;
+  animation: sakura-fall 14s linear infinite;
+  opacity: 0.8;
+}
+@keyframes sakura-fall {
+  from { background-position: 0 -50%, 0 -50%, 0 -50%, 0 -50%, 0 -50%; }
+  to { background-position: 20px 100%, -15px 100%, 10px 100%, -20px 100%, 15px 100%; }
+}
+.sidebar > *:not(.sidebar-drag) {
+  position: relative;
+  z-index: 1;
+}
+.hero::after {
+  background: linear-gradient(90deg, rgba(40, 8, 24, 0.82) 0%, rgba(40, 8, 24, 0.42) 45%, rgba(40, 8, 24, 0) 75%),
+    linear-gradient(0deg, rgba(40, 8, 24, 0.55) 0%, rgba(40, 8, 24, 0) 45%) !important;
+}

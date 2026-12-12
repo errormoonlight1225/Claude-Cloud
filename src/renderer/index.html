@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' oc:; script-src 'self' oc:; style-src 'self' 'unsafe-inline' oc:; img-src 'self' oc: data: blob: https: http:; connect-src *; font-src 'self' oc: data:; media-src 'self' oc: https:"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Open Craft Launcher</title>
+    <link rel="stylesheet" href="css/app.css" />
+  </head>
+  <body>
+    <div id="app" class="app">
+      <aside class="sidebar">
+        <div class="sidebar-drag"></div>
+        <div class="brand">
+          <img class="brand-logo" src="assets/logo.svg" alt="" />
+          <div class="brand-text">
+            <div class="brand-name">Open Craft</div>
+            <div class="brand-sub">Launcher</div>
+          </div>
+        </div>
+        <nav class="nav" id="nav"></nav>
+        <div class="nav-section-title" id="plugin-nav-title" hidden data-i18n="nav.pluginPages"></div>
+        <nav class="nav" id="plugin-nav"></nav>
+        <div class="sidebar-spacer"></div>
+        <div class="tasks-mini" id="tasks-mini"></div>
+        <button class="account-chip" id="account-chip"></button>
+      </aside>
+      <main class="main">
+        <header class="titlebar" id="titlebar">
+          <div class="titlebar-title" id="page-title"></div>
+          <div class="titlebar-actions" id="titlebar-actions"></div>
+          <div class="window-controls" id="window-controls"></div>
+        </header>
+        <section class="page-host" id="page-host"></section>
+      </main>
+    </div>
+    <div class="toasts" id="toasts"></div>
+    <div id="modal-root"></div>
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "id": "quilt-loader",
+  "name": "Quilt Loader",
+  "version": "1.0.0",
+  "description": "为启动器添加 Quilt 模组加载器支持，兼容大部分 Fabric 模组。",
+  "author": "Open Craft Team",
+  "homepage": "https://quiltmc.org/",
+  "main": "main.js",
+  "icon": "icon.svg",
+  "permissions": ["network", "fs"],
+  "tags": ["loader", "mods"]
+}

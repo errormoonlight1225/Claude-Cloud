@@ -1,0 +1,11 @@
+{
+  "id": "theme-sakura",
+  "name": "樱花主题",
+  "version": "1.0.0",
+  "description": "柔和的樱花粉配色，并在侧边栏加入缓缓飘落的花瓣。纯 CSS 主题插件示例。",
+  "author": "Open Craft Team",
+  "styles": ["theme.css"],
+  "icon": "icon.svg",
+  "permissions": ["ui"],
+  "tags": ["theme"]
+}

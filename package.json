@@ -1,0 +1,31 @@
+{
+  "name": "open-craft-launcher",
+  "productName": "Open Craft Launcher",
+  "version": "1.0.0",
+  "description": "A beautiful, cross-platform and plugin-driven Minecraft launcher.",
+  "main": "src/main/main.js",
+  "homepage": "https://github.com/errormoonlight1225/claude-cloud",
+  "author": {
+    "name": "Open Craft Launcher Contributors"
+  },
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "test": "node --test test/",
+    "build:plugins": "node scripts/build-plugins.js",
+    "build:icons": "node scripts/build-icons.js",
+    "dist": "npm run build:plugins && electron-builder",
+    "dist:mac": "npm run build:plugins && electron-builder --mac --x64 --arm64",
+    "dist:win": "npm run build:plugins && electron-builder --win --x64 --arm64",
+    "dist:linux": "npm run build:plugins && electron-builder --linux --x64 --arm64"
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.16"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.0.0"
+  }
+}

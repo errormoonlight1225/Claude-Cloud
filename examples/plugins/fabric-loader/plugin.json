@@ -1,0 +1,13 @@
+{
+  "id": "fabric-loader",
+  "name": "Fabric Loader",
+  "version": "1.0.0",
+  "description": "为启动器添加 Fabric 模组加载器支持：选择游戏版本后即可一键安装任意 Fabric Loader 版本。",
+  "author": "Open Craft Team",
+  "homepage": "https://fabricmc.net/",
+  "main": "main.js",
+  "icon": "icon.svg",
+  "permissions": ["network", "fs"],
+  "tags": ["loader", "mods"],
+  "minLauncherVersion": "1.0.0"
+}

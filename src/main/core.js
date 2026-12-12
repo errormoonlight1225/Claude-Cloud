@@ -1,0 +1,39 @@
+'use strict';
+/**
+ * The launcher "core" – a single object gathering every service. Plugins get
+ * full access to it through `ctx.core`, which is what gives them their
+ * (intentionally) very high level of privilege.
+ */
+const EventEmitter = require('events');
+
+const core = {
+  version: require('../../package.json').version,
+  bus: new EventEmitter(), // renderer broadcast bus: bus.emit('send', channel, payload)
+  paths: require('./paths'),
+  config: require('./config'),
+  hooks: require('./hooks'),
+  net: require('./net'),
+  tasks: require('./tasks'),
+  platform: require('./platform'),
+  logger: require('./logger'),
+  versions: require('./minecraft/versions'),
+  installer: require('./minecraft/install'),
+  java: require('./minecraft/java'),
+  accounts: require('./minecraft/accounts'),
+  instances: require('./minecraft/instances'),
+  loaders: require('./minecraft/loaders'),
+  launcher: require('./minecraft/launch'),
+  plugins: null, // set in main.js (avoid circular require)
+  ipc: null, // set in ipc.js
+  mainWindow: null,
+
+  /** Send an event to the renderer. */
+  send(channel, payload) {
+    core.bus.emit('send', channel, payload);
+  },
+  toast(message, type = 'info') {
+    core.send('toast', { message, type });
+  },
+};
+
+module.exports = core;
