@@ -5,12 +5,12 @@ import { store, invoke } from '../store.js';
 import { setActions } from '../router.js';
 import { select, toast, emptyState } from '../ui.js';
 
-export function renderLogs(el) {
+export function renderLogs(el, params = {}) {
   const ids = () => {
     const set = new Set([...store.logs.keys(), ...store.running.keys()]);
     return [...set];
   };
-  let current = ids()[0] || null;
+  let current = params.instanceId && ids().includes(params.instanceId) ? params.instanceId : ids()[0] || null;
   let filter = '';
   let follow = true;
   const consoleEl = h('div', { class: 'console' });

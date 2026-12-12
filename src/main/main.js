@@ -137,6 +137,10 @@ function wireEvents() {
   core.tasks.on('remove', (id) => core.send('task:remove', id));
   core.launcher.events.on('log', (e) => core.send('game:log', e));
   core.launcher.events.on('start', (e) => core.send('game:start', e));
+  core.launcher.events.on('crash', (e) => {
+    core.send('game:crash', e);
+    if (core.mainWindow && !core.mainWindow.isVisible()) core.mainWindow.show();
+  });
   core.launcher.events.on('exit', (e) => {
     core.send('game:exit', e);
     if (config.get('afterLaunch') === 'hide' && core.mainWindow) core.mainWindow.show();
@@ -182,6 +186,7 @@ async function bootstrap() {
   createWindow();
   core.pluginsReady = core.plugins.loadAll().catch((err) => log.error('plugin loading failed', err));
   await core.pluginsReady;
+  core.send('accounts:changed'); // plugin account providers are now registered
   if (config.get('network.enabled') && config.get('network.acceptedTerms') >= core.network.TERMS_VERSION) core.network.connect().catch(() => {});
   await core.hooks.emit('app:ready', core);
 }

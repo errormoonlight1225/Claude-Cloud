@@ -40,6 +40,8 @@ export function renderInstances(el, params = {}) {
       { label: t('instances.edit'), icon: 'edit', onClick: () => openEditInstance(inst) },
       { label: t('instances.openFolder'), icon: 'folder', onClick: () => invoke('instances:openFolder', inst.id) },
       { label: t('instances.openMods'), icon: 'box', onClick: () => invoke('instances:openFolder', inst.id, 'mods') },
+      { label: t('tools.duplicate'), icon: 'copy', onClick: () => import('../instance-tools.js').then((m) => m.duplicateInstance(inst)) },
+      { label: t('tools.exportTitle'), icon: 'upload', onClick: () => import('../instance-tools.js').then((m) => m.openExportDialog(inst)) },
       { label: t('instances.repair'), icon: 'refresh', onClick: () => invoke('instances:install', inst.id).catch((err) => toast(errorMessage(err), 'error')) },
       '-',
       { label: t('instances.delete'), icon: 'trash', danger: true, onClick: () => removeInstance(inst) },

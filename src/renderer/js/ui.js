@@ -223,7 +223,8 @@ export function emptyState(iconName, title, desc, action) {
 
 export function errorMessage(err) {
   const msg = err && err.message ? err.message : String(err);
-  const key = `errors.${msg.split(':')[0]}`;
-  const tr = t(key);
+  const i = msg.indexOf(':');
+  const key = `errors.${i > 0 ? msg.slice(0, i) : msg}`;
+  const tr = t(key, { detail: i > 0 ? msg.slice(i + 1).trim() : '' });
   return tr !== key ? tr : msg;
 }

@@ -236,7 +236,7 @@ function registerProvider(type, provider) {
 }
 
 function listProviders() {
-  return [...providers.entries()].map(([type, p]) => ({ type, name: p.name, description: p.description || '' }));
+  return [...providers.entries()].map(([type, p]) => ({ type, name: p.name, description: p.description || '', fields: Array.isArray(p.fields) ? p.fields : [] }));
 }
 
 async function loginWithProvider(type, opts) {

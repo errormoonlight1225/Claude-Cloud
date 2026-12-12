@@ -27,6 +27,7 @@ const core = {
   modrinth: null, // set below
   local: null,
   sync: null,
+  tools: null,
   optimizer: null,
   network: null,
   plugins: null, // set in main.js (avoid circular require)
@@ -46,6 +47,7 @@ const core = {
 core.modrinth = require('./content/modrinth').createModrinth(core);
 core.local = require('./content/local').createLocal(core);
 core.sync = require('./content/sync').createSync(core);
+core.tools = require('./content/tools').createTools(core);
 core.optimizer = require('./optimize').createOptimizer(core);
 core.network = require('./network').createNetwork(core);
 

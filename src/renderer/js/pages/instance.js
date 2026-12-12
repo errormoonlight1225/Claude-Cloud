@@ -10,6 +10,7 @@ import { toast, menu, confirmDialog, toggle, errorMessage, emptyState, modal } f
 import { launchInstance, loaderName } from '../actions.js';
 import { openEditInstance, removeInstance } from './instances.js';
 import { renderSyncTab } from './sync.js';
+import { openExportDialog, checkUpdates, duplicateInstance, backupSave } from '../instance-tools.js';
 
 const KIND_TABS = [
   ['mods', 'box', 'instance.mods'],
@@ -79,6 +80,8 @@ export function renderInstance(el, params = {}) {
         act('edit', t('instances.edit'), () => openEditInstance(inst)),
         act('folder', t('instances.openFolder'), () => invoke('instances:openFolder', inst.id)),
         act('download', t('instance.getContent'), () => navigate('download', { instanceId: inst.id, type: 'mod' })),
+        act('upload', t('tools.exportTitle'), () => openExportDialog(inst)),
+        act('copy', t('tools.duplicate'), () => duplicateInstance(inst)),
         act('terminal', t('instance.exportScript'), () => exportScript(inst)),
         act('refresh', t('instances.repair'), () => invoke('instances:install', inst.id).catch((err) => toast(errorMessage(err), 'error'))),
         act('alert', t('instance.crashReports'), () => invoke('instances:openFolder', inst.id, 'crash-reports')),
@@ -112,6 +115,7 @@ export function renderInstance(el, params = {}) {
             }
           },
         }, html(icon('plus')), t('instance.addFiles')),
+        h('button', { class: 'btn', onclick: () => checkUpdates(inst, tab, reload) }, t('tools.checkUpdates')),
         h('button', { class: 'btn primary', onclick: () => navigate('download', { instanceId: inst.id, type: { mods: 'mod', resourcepacks: 'resourcepack', shaderpacks: 'shader' }[tab] }) }, html(icon('download')), t('instance.download'))
       );
     }
@@ -181,6 +185,7 @@ export function renderInstance(el, params = {}) {
             onclick: (e) =>
               menu(e.currentTarget, [
                 { label: t('instance.reveal'), icon: 'folder', onClick: () => invoke('local:reveal', inst.id, tab, it.file) },
+                ...(tab === 'saves' ? [{ label: t('tools.backup'), icon: 'archive', onClick: () => backupSave(inst, it.file) }, { label: t('tools.openBackups'), icon: 'folder', onClick: () => invoke('instances:openFolder', inst.id, 'backups') }] : []),
                 '-',
                 {
                   label: t('instance.delete'),

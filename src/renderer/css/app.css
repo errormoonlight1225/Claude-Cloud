@@ -838,8 +838,7 @@ svg.icon {
   position: fixed;
   inset: 0;
   z-index: 100;
-  background: rgba(5, 7, 10, 0.55);
-  backdrop-filter: blur(6px);
+  background: rgba(0, 0, 0, 0.4);
   display: grid;
   place-items: center;
   animation: fade 0.18s ease;
@@ -2607,4 +2606,42 @@ svg.icon {
 /* Text buttons carry no icon: launchers keep buttons plain. */
 .btn:not(.icon-only) > svg.icon {
   display: none;
+}
+.crash-reasons {
+  margin: 4px 0 12px;
+  padding-left: 20px;
+  line-height: 1.8;
+}
+.crash-detail {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text-2);
+  word-break: break-all;
+  user-select: text;
+}
+.check-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 4px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  max-height: 260px;
+  overflow: auto;
+}
+.check-list.rows {
+  grid-template-columns: 1fr;
+}
+.check-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 3px 0;
+  cursor: pointer;
+}
+.check-item input {
+  accent-color: var(--accent);
+  flex: none;
 }

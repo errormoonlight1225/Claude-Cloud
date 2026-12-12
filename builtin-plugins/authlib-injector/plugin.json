@@ -1,0 +1,13 @@
+{
+  "id": "authlib-injector",
+  "name": "外置登录",
+  "version": "1.0.0",
+  "description": "通过 authlib-injector 使用第三方 Yggdrasil 认证服务器（如 LittleSkin、Blessing Skin 皮肤站）登录，启动时自动注入 authlib-injector。",
+  "author": "Open Craft Team",
+  "homepage": "https://github.com/yushijinhun/authlib-injector",
+  "main": "main.js",
+  "icon": "icon.svg",
+  "permissions": ["network", "fs"],
+  "tags": ["account"],
+  "minLauncherVersion": "1.0.0"
+}

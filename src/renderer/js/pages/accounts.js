@@ -1,6 +1,6 @@
 import { h, html, esc } from '../dom.js';
 import { icon } from '../icons.js';
-import { t } from '../i18n.js';
+import { t, getLanguage } from '../i18n.js';
 import { store, invoke, onEvent } from '../store.js';
 import { navigate } from '../router.js';
 import { modal, toast, confirmDialog, errorMessage, emptyState } from '../ui.js';
@@ -64,6 +64,7 @@ export function renderAccounts(el) {
     for (const p of store.providers) {
       adders.append(
         adder('puzzle', '#3ddc84', p.name, p.description || t('accounts.pluginProvider'), async () => {
+          if (p.fields && p.fields.length) return providerForm(p);
           try {
             await invoke('accounts:loginProvider', p.type, {});
             toast(t('accounts.added'), 'success');
@@ -147,4 +148,53 @@ async function loginMicrosoft() {
   } finally {
     off();
   }
+}
+
+/** Login form for plugin providers that declare `fields`. */
+function providerForm(p) {
+  const lang = getLanguage();
+  const label = (f) => (typeof f.label === 'string' ? f.label : (f.label && (f.label[lang] || f.label['en-US'] || Object.values(f.label)[0])) || f.key);
+  const inputs = {};
+  const body = h('div', {});
+  for (const f of p.fields) {
+    const input = h('input', { class: 'input', type: f.type === 'password' ? 'password' : 'text', placeholder: f.placeholder || '', autocomplete: 'off', spellcheck: false });
+    inputs[f.key] = input;
+    body.append(h('div', { class: 'field' }, h('label', {}, label(f)), input));
+  }
+  const err = h('div', { class: 'plugin-error', style: { display: 'none' } });
+  body.append(err);
+  modal({
+    title: p.name,
+    body,
+    footer: (close) => [
+      h('button', { class: 'btn ghost', onclick: () => close() }, t('common.cancel')),
+      h(
+        'button',
+        {
+          class: 'btn primary',
+          onclick: async (e) => {
+            const opts = {};
+            for (const f of p.fields) {
+              opts[f.key] = inputs[f.key].value;
+              if (!f.optional && !opts[f.key].trim()) return inputs[f.key].focus();
+            }
+            const btn = e.currentTarget;
+            btn.disabled = true;
+            err.style.display = 'none';
+            try {
+              await invoke('accounts:loginProvider', p.type, opts);
+              toast(t('accounts.added'), 'success');
+              close();
+            } catch (ex) {
+              err.textContent = errorMessage(ex);
+              err.style.display = '';
+              btn.disabled = false;
+            }
+          },
+        },
+        t('accounts.login')
+      ),
+    ],
+  });
+  setTimeout(() => inputs[p.fields[0].key] && inputs[p.fields[0].key].focus(), 50);
 }

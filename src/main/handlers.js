@@ -43,7 +43,7 @@ function register(core) {
     return shell.openExternal(url);
   });
   ipc.handle('shell:openPath', (p) => {
-    fs.mkdirSync(p, { recursive: true });
+    if (!fs.existsSync(p)) fs.mkdirSync(p, { recursive: true });
     return shell.openPath(p);
   });
   ipc.handle('dialog:openFile', async (opts = {}) => {
@@ -221,6 +221,47 @@ function register(core) {
     return r.canceled ? null : r.filePaths[0];
   });
 
+  /* ---------- instance tools ---------- */
+  const tools = core.tools;
+  ipc.handle('tools:exportOptions', (id) => tools.exportOptions(id));
+  ipc.handle('tools:exportMrpack', async (id, opts) => {
+    const inst = instances.get(id);
+    const r = await dialog.showSaveDialog(win(), {
+      defaultPath: path.join(app.getPath('desktop'), `${(opts && opts.name) || (inst && inst.name) || id}-${(opts && opts.version) || '1.0.0'}.mrpack`),
+      filters: [{ name: 'Modrinth Modpack', extensions: ['mrpack'] }],
+    });
+    if (r.canceled || !r.filePath) return null;
+    const task = tasks.create((opts && opts.name) || id, { kind: 'export', instanceId: null });
+    try {
+      const res = await tools.exportMrpack(id, opts || {}, r.filePath, task);
+      task.done();
+      return res;
+    } catch (err) {
+      task.fail(err);
+      throw err;
+    }
+  });
+  ipc.handle('tools:checkUpdates', (id, kind) => tools.checkUpdates(id, kind));
+  ipc.handle('tools:applyUpdates', async (id, kind, updates) => {
+    const task = tasks.create(`${(instances.get(id) || {}).name || id}`, { kind: 'update', instanceId: null });
+    try {
+      const n = await tools.applyUpdates(id, kind, updates, task);
+      task.done();
+      core.send('local:changed', { instanceId: id });
+      return n;
+    } catch (err) {
+      task.fail(err);
+      core.send('local:changed', { instanceId: id });
+      throw err;
+    }
+  });
+  ipc.handle('tools:backupSave', (id, save) => tools.backupSave(id, save));
+  ipc.handle('tools:duplicate', async (id, name) => {
+    const copy = await tools.duplicate(id, name);
+    core.send('instances:changed');
+    return copy;
+  });
+
   /* ---------- local instance content ---------- */
   ipc.handle('local:list', (id, kind) => local.list(id, kind));
   ipc.handle('local:toggle', (id, kind, file) => local.toggle(id, kind, file));
@@ -249,6 +290,17 @@ function register(core) {
     });
     if (r.canceled || !r.filePath) return null;
     return launcher.exportScript(id, r.filePath);
+  });
+
+  ipc.handle('game:exportCrash', async (id) => {
+    const inst = instances.get(id);
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    const r = await dialog.showSaveDialog(win(), {
+      defaultPath: path.join(app.getPath('desktop'), `crash-${(inst && inst.name) || id}-${stamp}.zip`),
+      filters: [{ name: 'Zip', extensions: ['zip'] }],
+    });
+    if (r.canceled || !r.filePath) return null;
+    return launcher.exportCrash(id, r.filePath);
   });
 
   /* ---------- optimisation ---------- */

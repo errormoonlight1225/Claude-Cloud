@@ -134,12 +134,7 @@ async function main() {
       rerender();
     }
   });
-  store.on('exit', (e) => {
-    if (e.crashed) {
-      const inst = store.instances.find((i) => i.id === e.instanceId);
-      toast(`${inst ? inst.name : e.instanceId}: exit code ${e.code}`, 'error');
-    }
-  });
+  onEvent('game:crash', (e) => import('./crash-dialog.js').then((m) => m.showCrash(e)));
   onEvent('toast', (m) => toast(m.key ? t(m.key, m.vars) : m.message, m.type));
 
   await loadPlugins();

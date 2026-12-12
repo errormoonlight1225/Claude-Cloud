@@ -15,6 +15,7 @@ const versions = require('./versions');
 const installer = require('./install');
 const java = require('./java');
 const accounts = require('./accounts');
+const crash = require('./crash');
 const instances = require('./instances');
 const loaders = require('./loaders');
 const log = require('../logger').scope('launch');
@@ -24,6 +25,7 @@ const LAUNCHER_VERSION = '1.0.0';
 
 const events = new EventEmitter();
 const running = new Map(); // instanceId -> { proc, startedAt, logs: [] }
+const lastCrash = new Map(); // instanceId -> { analysis, logs, gameDir }
 
 function splitArgs(str) {
   if (!str) return [];
@@ -316,7 +318,17 @@ async function launch(instanceId, opts = {}) {
         /* ignore */
       }
       pushLog(inst.id, `[Open Craft] Game exited with code ${code}${signal ? ' (' + signal + ')' : ''}`, code ? 'stderr' : 'stdout');
-      events.emit('exit', { instanceId: inst.id, code, signal, crashed: code !== 0 && !signal });
+      const crashed = code !== 0 && code !== null && !signal && !rec.killed;
+      events.emit('exit', { instanceId: inst.id, code, signal, crashed });
+      if (crashed) {
+        try {
+          const analysis = crash.analyze({ gameDir: ctx.cwd, startedAt: rec.startedAt, logs: rec.logs, code });
+          lastCrash.set(inst.id, { analysis, logs: rec.logs.slice(-3000), gameDir: ctx.cwd });
+          events.emit('crash', { instanceId: inst.id, name: inst.name, ...analysis });
+        } catch (err) {
+          log.warn('crash analysis failed', err);
+        }
+      }
       hooks.emit('game:exit', { instance: inst, code, signal, logs: rec.logs });
     });
 
@@ -367,7 +379,18 @@ async function exportScript(instanceId, dest) {
 
 function kill(instanceId) {
   const r = running.get(instanceId);
-  if (r) r.proc.kill();
+  if (r) {
+    r.killed = true;
+    r.proc.kill();
+  }
+}
+
+/** Write a zip with the crash report, logs and system info of the last crash. */
+function exportCrash(instanceId, dest) {
+  const c = lastCrash.get(instanceId);
+  const inst = instances.get(instanceId);
+  if (!c || !inst) throw new Error('NO_CRASH');
+  return crash.exportBundle({ instance: inst, gameDir: c.gameDir, analysis: c.analysis, logs: c.logs, launcherLog: path.join(paths.logs(), 'launcher.log') }, dest);
 }
 
 function listRunning() {
@@ -394,4 +417,4 @@ async function installInstance(instanceId) {
   }
 }
 
-module.exports = { events, buildArguments, splitArgs, substitute, prepare, exportScript, quoteArg, launch, kill, listRunning, getLogs, installInstance };
+module.exports = { events, buildArguments, splitArgs, substitute, prepare, exportScript, quoteArg, launch, kill, exportCrash, listRunning, getLogs, installInstance };
