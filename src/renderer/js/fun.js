@@ -60,24 +60,17 @@ export function randomTip(prev) {
 export function tipCard() {
   const zh = getLanguage() === 'zh-CN';
   const text = h('div', { class: 'tip-text' }, randomTip());
-  const holder = h(
+  return h(
     'div',
     { class: 'card tip-card' },
-    html(`<div class="qi">${icon('info')}</div>`),
-    h('div', { class: 'grow' }, h('div', { style: { fontWeight: 700, marginBottom: '4px' } }, zh ? '你知道吗？' : 'Did you know?'), text),
-    h('button', {
-      class: 'btn sm ghost icon-only',
-      html: icon('refresh'),
-      title: zh ? '换一条' : 'Next',
-      onclick: () => {
-        text.textContent = randomTip(text.textContent);
-        text.style.animation = 'none';
-        void text.offsetWidth;
-        text.style.animation = '';
-      },
-    })
+    h(
+      'div',
+      { class: 'tip-head' },
+      h('div', { class: 'section-title grow', style: { margin: 0 } }, zh ? '你知道吗' : 'Did you know?'),
+      h('button', { class: 'link-btn', onclick: () => (text.textContent = randomTip(text.textContent)) }, zh ? '换一条' : 'Next')
+    ),
+    text
   );
-  return holder;
 }
 
 /* ------------------------------------------------------------------ */
@@ -134,5 +127,5 @@ export function dontClick() {
 
 export function dontClickButton(cls = 'btn sm') {
   const zh = getLanguage() === 'zh-CN';
-  return h('button', { class: `${cls} danger`, onclick: dontClick, title: zh ? '真的千万别点' : 'Really, don’t' }, html(icon('alert')), zh ? '千万别点' : 'Don’t click');
+  return h('button', { class: cls, onclick: dontClick, title: zh ? '真的千万别点' : 'Really, don’t' }, zh ? '千万别点' : 'Don’t click');
 }

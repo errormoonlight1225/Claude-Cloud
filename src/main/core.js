@@ -23,6 +23,7 @@ const core = {
   instances: require('./minecraft/instances'),
   loaders: require('./minecraft/loaders'),
   launcher: require('./minecraft/launch'),
+  forgeInstaller: require('./minecraft/forge-installer'),
   modrinth: null, // set below
   local: null,
   sync: null,

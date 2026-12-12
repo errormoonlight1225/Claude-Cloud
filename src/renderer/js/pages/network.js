@@ -84,15 +84,13 @@ export function renderNetwork(el) {
     const server = h('input', { class: 'input', placeholder: 'wss://your-server.example/ws', value: cfg().server || '' });
     root.append(
       h('div', { class: 'card net-intro' },
-        h('div', { class: 'net-intro-art', html: icon('network') }),
-        h('h2', {}, t('net.introTitle')),
-        h('p', { class: 'faint' }, t('net.introDesc')),
-        h('div', { class: 'net-features' },
-          ...[['zap', 'net.featP2P'], ['server', 'net.featRelay'], ['chat', 'net.featChat'], ['shield', 'net.featPrivacy']].map(([ic, k]) =>
-            h('div', { class: 'net-feature' }, html(icon(ic)), h('div', {}, h('b', {}, t(`${k}`)), h('div', { class: 'small faint' }, t(`${k}Desc`))))
-          )
+        h('div', { class: 'section-title' }, t('net.introTitle')),
+        h('p', { class: 'muted' }, t('net.introDesc')),
+        h('ul', { class: 'net-points' },
+          ...['net.featP2P', 'net.featRelay', 'net.featChat', 'net.featPrivacy'].map((k) => h('li', {}, h('b', {}, t(k)), ' — ', h('span', { class: 'muted' }, t(`${k}Desc`))))
         ),
-        h('div', { class: 'row', style: { marginTop: '18px', maxWidth: '560px', marginInline: 'auto' } },
+        h('label', { class: 'net-label' }, t('net.serverLabel')),
+        h('div', { class: 'row', style: { maxWidth: '620px' } },
           h('div', { class: 'grow' }, server),
           h('button', {
             class: 'btn primary',

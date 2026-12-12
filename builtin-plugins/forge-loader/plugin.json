@@ -1,0 +1,13 @@
+{
+  "id": "forge-loader",
+  "name": "Forge",
+  "version": "1.0.0",
+  "description": "为启动器添加 Minecraft Forge 支持：自动下载官方安装器并完成安装（1.7.10 – 最新版）。",
+  "author": "Open Craft Team",
+  "homepage": "https://minecraftforge.net/",
+  "main": "main.js",
+  "icon": "icon.svg",
+  "permissions": ["network", "fs", "process"],
+  "tags": ["loader", "mods"],
+  "minLauncherVersion": "1.0.0"
+}

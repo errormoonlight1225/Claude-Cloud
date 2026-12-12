@@ -1,309 +1,364 @@
-import { h, html, esc, timeAgo } from '../dom.js';
+// Launch page. Each layout has its own home, modelled on the launcher it
+// takes its layout from:
+//   pcl     launch column on the left, content on the right
+//   hmcl    artwork with a launch button in the bottom-right corner
+//   prism   instance icon grid, action panel on the right, status bar
+//   bakaxl  full artwork, greeting, frosted launch card
+import { h, html, esc, timeAgo, formatDuration } from '../dom.js';
 import { icon } from '../icons.js';
 import { blockSvg } from '../blocks.js';
-import { sceneSvg } from '../scene.js';
 import { t } from '../i18n.js';
-import { store } from '../store.js';
+import { store, invoke } from '../store.js';
 import { navigate } from '../router.js';
-import { progressBar, setProgress, menu, emptyState } from '../ui.js';
+import { progressBar, setProgress, menu, emptyState, confirmDialog, toast, errorMessage } from '../ui.js';
 import { launchInstance, loaderName } from '../actions.js';
-import { openCreateInstance } from './instances.js';
+import { openCreateInstance, openEditInstance } from './instances.js';
 import { homeWidgets } from '../plugin-host.js';
 import { currentLayout } from '../theme.js';
 import { avatar } from '../skin.js';
-import { tipCard, dontClickButton } from '../fun.js';
+import { tipCard, dontClickButton, randomTip } from '../fun.js';
 
-export function renderHome(el) {
-  if (currentLayout() === 'pcl') return renderPclHome(el);
-  const hero = h('div', { class: 'hero' });
-  hero.append(h('div', { class: 'hero-scene', html: sceneSvg(11) }));
-  const content = h('div', { class: 'hero-content' });
-  hero.append(content);
+const select = (id) => invoke('config:set', 'selectedInstance', id);
+const versionText = (i) => `${i.mcVersion}${loaderName(i.loader) ? ' · ' + loaderName(i.loader) : ''}`;
 
-  const quick = h('div', { class: 'grid cols-3' });
-  const recentCard = h('div', { class: 'card', style: { padding: '8px' } });
-  const widgets = h('div', { class: 'home-widgets grid cols-2', style: { marginTop: '14px' } });
-
-  el.append(
-    hero,
-    h(
-      'div',
-      { class: 'grid', style: { gridTemplateColumns: 'minmax(0,1.4fr) minmax(0,1fr)', gap: '18px', marginTop: '6px' } },
-      h('div', {}, h('div', { class: 'section-title' }, t('home.quick')), quick, h('div', { style: { marginTop: '14px' } }, tipCard())),
-      h('div', {}, h('div', { class: 'section-title' }, t('home.recent')), recentCard)
-    ),
-    widgets
+function pickInstance(anchor) {
+  const cur = (store.selectedInstance() || {}).id;
+  menu(
+    anchor,
+    store.instances
+      .map((i) => ({ label: `${i.name}  ·  ${i.mcVersion}`, icon: i.id === cur ? 'check' : 'cube', onClick: () => select(i.id) }))
+      .concat(['-', { label: t('home.newInstance'), icon: 'plus', onClick: () => openCreateInstance() }, { label: t('nav.instances'), icon: 'layers', onClick: () => navigate('instances') }])
   );
+}
 
-  const qc = (ic, title, desc, onClick) =>
-    h('div', { class: 'card quick-card', onclick: onClick }, html(`<div class="qi">${icon(ic)}</div>`), h('div', {}, h('div', { class: 'qt' }, title), h('div', { class: 'qd' }, desc)));
-  quick.append(
-    qc('plus', t('home.newInstance'), t('home.newInstanceDesc'), () => openCreateInstance()),
-    qc('store', t('home.market'), t('home.marketDesc'), () => navigate('plugins', { tab: 'market' })),
-    qc('folder', t('home.openFolder'), t('home.openFolderDesc'), () => {
-      const inst = store.selectedInstance();
-      if (inst) window.oc.invoke('instances:openFolder', inst.id);
-      else window.oc.invoke('shell:openPath', store.info.paths.game);
-    })
-  );
-
-  function renderHero() {
-    const inst = store.selectedInstance();
-    content.innerHTML = '';
-    if (!inst) {
-      content.append(
-        html(`<div class="hero-kicker"><span class="dot"></span>${esc(t('home.welcome'))}</div>`),
-        h('h1', { class: 'hero-title' }, t('home.noInstanceTitle')),
-        h('div', { style: { color: 'rgba(255,255,255,.8)', maxWidth: '520px', lineHeight: '1.6' } }, t('home.noInstanceDesc')),
-        h('div', { class: 'hero-actions' }, h('button', { class: 'play-btn', onclick: () => openCreateInstance() }, html(icon('plus')), t('home.createFirst')))
-      );
-      return;
+/** Progress bar + stage text bound to the running task of an instance. */
+function taskProgress(inst, onDone) {
+  const task = inst && store.taskFor(inst.id);
+  if (!task) return null;
+  const bar = progressBar(task.progress);
+  const stage = h('div', { class: 'stage home-stage ellipsis' }, `${t(`stage.${task.stage}`)}${task.detail ? ' · ' + task.detail : ''}`);
+  const off = store.on('task', (tk) => {
+    if (tk.id !== task.id) return;
+    setProgress(bar, tk.progress);
+    stage.textContent = tk.status === 'error' ? tk.error : `${t(`stage.${tk.stage}`)}${tk.detail ? ' · ' + tk.detail : ''}`;
+    if (tk.status !== 'running') {
+      off();
+      setTimeout(onDone, 600);
     }
-    const running = store.running.has(inst.id);
-    const task = store.taskFor(inst.id);
-    const acc = store.currentAccount();
-    const ln = loaderName(inst.loader);
-    content.append(
-      html(`<div class="hero-kicker"><span class="dot"></span>${esc(running ? t('home.running') : t('home.ready'))}</div>`),
-      h('h1', { class: 'hero-title' }, inst.name),
-      h(
-        'div',
-        { class: 'hero-meta' },
-        html(`<span class="badge">${icon('cube')}${esc(inst.mcVersion)}</span>`),
-        ln ? html(`<span class="badge">${icon('layers')}${esc(ln)}</span>`) : null,
-        html(`<span class="badge">${icon('clock')}${esc(timeAgo(inst.lastPlayed, t))}</span>`),
-        acc ? html(`<span class="badge">${icon('user')}${esc(acc.name)}</span>`) : null
-      )
-    );
-    const actions = h('div', { class: 'hero-actions' });
-    const play = h(
-      'button',
-      { class: `play-btn ${running ? 'running' : ''}`, disabled: !!task, onclick: () => launchInstance(inst.id) },
-      html(icon(running ? 'stop' : 'play')),
-      running ? t('home.stop') : task ? t('home.preparing') : t('home.play')
-    );
-    const sel = h('button', { class: 'hero-select', onclick: (e) => pickInstance(e.currentTarget) }, html(blockSvg(inst.icon)), h('span', {}, t('home.switch')), html(icon('more')));
-    actions.append(play, sel);
-    content.append(actions);
-    if (task) {
-      const bar = progressBar(task.progress);
-      const label = h('div', { class: 'label' }, h('span', {}, t(`stage.${task.stage}`) || task.stage), h('span', {}, task.detail || ''));
-      content.append(h('div', { class: 'hero-progress' }, label, bar));
-      const off = store.on('task', (tk) => {
-        if (tk.id !== task.id) return;
-        setProgress(bar, tk.progress);
-        label.firstChild.textContent = t(`stage.${tk.stage}`);
-        label.lastChild.textContent = tk.status === 'error' ? tk.error : tk.detail || '';
-        if (tk.status !== 'running') {
-          off();
-          setTimeout(renderHero, 600);
-        }
-      });
-    }
-  }
+  });
+  return { bar, stage, off };
+}
 
-  function pickInstance(anchor) {
-    menu(
-      anchor,
-      store.instances
-        .map((i) => ({
-          label: `${i.name} · ${i.mcVersion}`,
-          icon: i.id === (store.selectedInstance() || {}).id ? 'check' : 'cube',
-          onClick: () => window.oc.invoke('config:set', 'selectedInstance', i.id),
-        }))
-        .concat(['-', { label: t('home.newInstance'), icon: 'plus', onClick: () => openCreateInstance() }])
-    );
-  }
+function launchLabel(inst) {
+  if (!inst) return t('home.createFirst');
+  if (store.running.has(inst.id)) return t('home.stop');
+  if (store.taskFor(inst.id)) return t('home.preparing');
+  return t('home.play');
+}
 
-  function renderRecent() {
-    recentCard.innerHTML = '';
-    const list = store.instances.slice(0, 4);
-    if (!list.length) {
-      recentCard.append(emptyState('cube', t('home.noRecent'), t('home.noRecentDesc')));
-      return;
-    }
-    for (const i of list) {
-      recentCard.append(
-        h(
-          'div',
-          { class: 'recent-item', onclick: () => window.oc.invoke('config:set', 'selectedInstance', i.id) },
-          html(blockSvg(i.icon)),
-          h('div', { class: 'grow' }, h('div', { class: 'ellipsis', style: { fontWeight: 650 } }, i.name), h('div', { class: 'small faint' }, `${i.mcVersion} · ${timeAgo(i.lastPlayed, t)}`)),
-          h('button', { class: 'btn sm ghost icon-only', html: icon(store.running.has(i.id) ? 'stop' : 'play'), onclick: (e) => (e.stopPropagation(), launchInstance(i.id)) })
-        )
-      );
-    }
-  }
+function launchOrCreate(inst) {
+  if (!inst) return openCreateInstance();
+  launchInstance(inst.id);
+}
 
-  function renderWidgets() {
-    widgets.innerHTML = '';
-    for (const w of homeWidgets()) {
-      const card = h('div', { class: 'card' });
-      if (w.title) card.append(h('div', { class: 'section-title', style: { marginTop: 0 } }, w.title));
-      const body = h('div');
-      card.append(body);
-      widgets.append(card);
-      try {
-        w.render(body);
-      } catch (err) {
-        body.append(h('div', { class: 'plugin-error' }, String(err)));
-      }
-    }
-  }
+function accountLine(acc) {
+  return acc ? (acc.type === 'offline' ? t('accounts.offline') : acc.providerName || t('accounts.microsoft')) : t('common.clickToAdd');
+}
 
-  const refresh = () => {
-    renderHero();
-    renderRecent();
-  };
-  refresh();
-  renderWidgets();
-  const offs = [
-    store.on('instances', refresh),
-    store.on('config', refresh),
-    store.on('running', refresh),
-    store.on('accounts', refresh),
+function bindRefresh(draw) {
+  const offs = ['instances', 'config', 'running', 'accounts'].map((e) => store.on(e, draw));
+  offs.push(
     store.on('tasks', () => {
       const inst = store.selectedInstance();
-      const has = inst && store.taskFor(inst.id);
-      if (has && !content.querySelector('.hero-progress')) renderHero();
-    }),
-  ];
+      if (inst && store.taskFor(inst.id) && !document.querySelector('.page-home .progress')) draw();
+    })
+  );
   return () => offs.forEach((f) => f());
 }
 
+export function renderHome(el) {
+  const layout = currentLayout();
+  if (layout === 'hmcl') return hmclHome(el);
+  if (layout === 'prism') return prismHome(el);
+  if (layout === 'bakaxl') return bakaHome(el);
+  return pclHome(el);
+}
 
 /* ------------------------------------------------------------------ */
-/* PCL CE inspired home: launch panel on the left, content on the right */
+/* PCL CE                                                               */
 /* ------------------------------------------------------------------ */
-function renderPclHome(el) {
-  const panel = h('div', { class: 'card pcl-launch' });
-  const right = h('div', { class: 'grid', style: { gap: '16px' } });
-  el.append(h('div', { class: 'pcl-home' }, panel, right));
+function pclHome(el) {
+  const side = h('aside', { class: 'pcl-side' });
+  const main = h('section', { class: 'pcl-main' });
+  el.append(h('div', { class: 'pcl-home' }, side, main));
+  let prog = null;
 
-  const quick = h('div', { class: 'grid cols-3' });
-  const recentCard = h('div', { class: 'card', style: { padding: '8px' } });
-  const widgets = h('div', { class: 'home-widgets grid cols-2' });
-  const qc = (ic, title, desc, onClick) =>
-    h('div', { class: 'card quick-card', onclick: onClick }, html(`<div class="qi">${icon(ic)}</div>`), h('div', {}, h('div', { class: 'qt' }, title), h('div', { class: 'qd' }, desc)));
-  quick.append(
-    qc('download', t('nav.download'), t('home.downloadDesc'), () => navigate('download')),
-    qc('store', t('home.market'), t('home.marketDesc'), () => navigate('plugins', { tab: 'market' })),
-    qc('zap', t('nav.optimize'), t('home.optimizeDesc'), () => navigate('optimize'))
-  );
-  right.append(tipCard(), quick, h('div', {}, h('div', { class: 'section-title', style: { marginTop: '4px' } }, t('home.recent')), recentCard), widgets);
-
-  function drawPanel() {
-    panel.innerHTML = '';
+  function drawSide() {
+    if (prog) prog.off();
+    side.innerHTML = '';
     const acc = store.currentAccount();
     const inst = store.selectedInstance();
-    const img = h('img', { class: 'avatar xl' });
+    const img = h('img', { class: 'avatar-lg', title: t('nav.accounts'), onclick: () => navigate('accounts') });
     img.src = avatar(acc, img);
-    panel.append(
-      h('div', { class: 'head-bg' }),
+    side.append(
       img,
-      h('div', { class: 'pname' }, acc ? acc.name : t('common.noAccount')),
-      h('div', { class: 'ptype' }, acc ? (acc.type === 'offline' ? t('accounts.offline') : acc.providerName) : t('common.clickToAdd'))
+      h('div', { class: 'who' }, acc ? acc.name : t('common.noAccount')),
+      h('div', { class: 'who-sub', onclick: () => navigate('accounts') }, accountLine(acc)),
+      h('div', { class: 'spacer' })
     );
-    if (!acc) img.onclick = () => navigate('accounts');
-    if (!inst) {
-      panel.append(h('button', { class: 'btn primary launch-main', onclick: () => openCreateInstance() }, t('home.createFirst')));
-    } else {
-      const running = store.running.has(inst.id);
-      const task = store.taskFor(inst.id);
-      panel.append(
-        h(
-          'button',
-          { class: `btn ${running ? 'danger solid' : 'primary'} launch-main`, disabled: !!task, onclick: () => launchInstance(inst.id) },
-          h('span', {}, running ? t('home.stop') : task ? t('home.preparing') : t('home.play')),
-          h('small', {}, `${inst.name} · ${inst.mcVersion}${loaderName(inst.loader) ? ' · ' + loaderName(inst.loader) : ''}`)
-        ),
-        h(
-          'div',
-          { class: 'row-btns' },
-          h('button', { class: 'btn', onclick: (e) => pickInstance(e.currentTarget) }, html(icon('cube')), t('home.versionSelect')),
-          h('button', { class: 'btn', onclick: () => navigate('instances', { open: inst.id }) }, html(icon('settings')), t('home.versionSettings'))
-        )
-      );
-      if (task) {
-        const bar = progressBar(task.progress);
-        const label = h('div', { class: 'label' }, h('span', {}, t(`stage.${task.stage}`)), h('span', {}, task.detail || ''));
-        panel.append(h('div', { class: 'hero-progress' }, label, bar));
-        const off = store.on('task', (tk) => {
-          if (tk.id !== task.id) return;
-          setProgress(bar, tk.progress);
-          label.firstChild.textContent = t(`stage.${tk.stage}`);
-          label.lastChild.textContent = tk.status === 'error' ? tk.error : tk.detail || '';
-          if (tk.status !== 'running') {
-            off();
-            setTimeout(drawPanel, 600);
-          }
-        });
-      }
-    }
-    panel.append(h('div', { style: { marginTop: '14px' } }, dontClickButton('btn sm ghost')));
+    const running = inst && store.running.has(inst.id);
+    side.append(
+      h(
+        'button',
+        { class: `pcl-launch-btn ${running ? 'running' : ''}`, disabled: !!(inst && store.taskFor(inst.id)), onclick: () => launchOrCreate(inst) },
+        h('span', {}, launchLabel(inst)),
+        inst ? h('small', {}, `${inst.name}  ·  ${versionText(inst)}`) : null
+      ),
+      h(
+        'div',
+        { class: 'pcl-side-row' },
+        h('button', { class: 'btn', onclick: (e) => pickInstance(e.currentTarget) }, t('home.versionSelect')),
+        h('button', { class: 'btn', disabled: !inst, onclick: () => inst && navigate('instance', { id: inst.id }) }, t('home.versionSettings'))
+      )
+    );
+    prog = taskProgress(inst, drawSide);
+    if (prog) side.append(prog.bar, prog.stage);
   }
 
-  function pickInstance(anchor) {
-    menu(
-      anchor,
-      store.instances
-        .map((i) => ({
-          label: `${i.name} · ${i.mcVersion}`,
-          icon: i.id === (store.selectedInstance() || {}).id ? 'check' : 'cube',
-          onClick: () => window.oc.invoke('config:set', 'selectedInstance', i.id),
-        }))
-        .concat(['-', { label: t('home.newInstance'), icon: 'plus', onClick: () => openCreateInstance() }])
-    );
-  }
-
-  function drawRecent() {
-    recentCard.innerHTML = '';
-    const list = store.instances.slice(0, 4);
-    if (!list.length) return recentCard.append(emptyState('cube', t('home.noRecent'), t('home.noRecentDesc')));
-    for (const i of list) {
-      recentCard.append(
+  function drawMain() {
+    main.innerHTML = '';
+    main.append(tipCard());
+    const recent = store.instances.filter((i) => i.lastPlayed).sort((a, b) => b.lastPlayed - a.lastPlayed).slice(0, 5);
+    const card = h('div', { class: 'card' }, h('div', { class: 'section-title' }, t('home.recent')));
+    if (!recent.length) card.append(h('div', { class: 'small faint' }, t('home.noRecentDesc')));
+    const list = h('div', { class: 'recent-list' });
+    for (const i of recent) {
+      list.append(
         h(
           'div',
-          { class: 'recent-item', onclick: () => window.oc.invoke('config:set', 'selectedInstance', i.id) },
+          { class: 'recent-row', onclick: () => select(i.id), ondblclick: () => launchInstance(i.id) },
           html(blockSvg(i.icon)),
-          h('div', { class: 'grow' }, h('div', { class: 'ellipsis', style: { fontWeight: 650 } }, i.name), h('div', { class: 'small faint' }, `${i.mcVersion} · ${timeAgo(i.lastPlayed, t)}`)),
-          h('button', { class: 'btn sm ghost icon-only', html: icon(store.running.has(i.id) ? 'stop' : 'play'), onclick: (e) => (e.stopPropagation(), launchInstance(i.id)) })
+          h('div', { class: 'grow' }, h('div', { class: 'nm ellipsis' }, i.name), h('div', { class: 'sub' }, `${versionText(i)}  ·  ${timeAgo(i.lastPlayed, t)}`))
         )
       );
     }
-  }
-
-  function drawWidgets() {
-    widgets.innerHTML = '';
+    card.append(list);
+    main.append(card);
     for (const w of homeWidgets()) {
-      const card = h('div', { class: 'card' });
-      if (w.title) card.append(h('div', { class: 'section-title', style: { marginTop: 0 } }, w.title));
+      const c = h('div', { class: 'card' });
+      if (w.title) c.append(h('div', { class: 'section-title' }, w.title));
       const body = h('div');
-      card.append(body);
-      widgets.append(card);
+      c.append(body);
+      main.append(c);
       try {
         w.render(body);
       } catch (err) {
         body.append(h('div', { class: 'plugin-error' }, String(err)));
       }
     }
+    main.append(h('div', { style: { marginTop: 'auto', textAlign: 'right' } }, dontClickButton('link-btn')));
   }
 
-  const refresh = () => {
-    drawPanel();
-    drawRecent();
+  const draw = () => {
+    drawSide();
+    drawMain();
   };
-  refresh();
-  drawWidgets();
-  const offs = [
-    store.on('instances', refresh),
-    store.on('config', refresh),
-    store.on('running', refresh),
-    store.on('accounts', refresh),
-    store.on('tasks', () => {
-      const inst = store.selectedInstance();
-      if (inst && store.taskFor(inst.id) && !panel.querySelector('.hero-progress')) drawPanel();
-    }),
-  ];
-  return () => offs.forEach((f) => f());
+  draw();
+  const off = bindRefresh(draw);
+  return () => {
+    off();
+    if (prog) prog.off();
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* HMCL                                                                 */
+/* ------------------------------------------------------------------ */
+function hmclHome(el) {
+  const root = h('div', { class: 'hmcl-home' });
+  el.append(root);
+  let prog = null;
+  function draw() {
+    if (prog) prog.off();
+    root.innerHTML = '';
+    const inst = store.selectedInstance();
+    const running = inst && store.running.has(inst.id);
+    root.append(
+      h(
+        'div',
+        { class: 'hmcl-launch' },
+        h('button', { class: 'side', title: t('home.versionSelect'), html: icon('layers'), onclick: (e) => pickInstance(e.currentTarget) }),
+        h('button', { class: 'side', title: t('home.versionSettings'), html: icon('settings'), disabled: !inst, onclick: () => inst && navigate('instance', { id: inst.id }) }),
+        h(
+          'button',
+          { class: `main ${running ? 'running' : ''}`, disabled: !!(inst && store.taskFor(inst.id)), onclick: () => launchOrCreate(inst) },
+          h('span', {}, launchLabel(inst)),
+          inst ? h('small', {}, inst.name) : null
+        )
+      )
+    );
+    prog = taskProgress(inst, draw);
+    if (prog) root.append(h('div', { class: 'hmcl-progress' }, prog.stage, prog.bar));
+  }
+  draw();
+  const off = bindRefresh(draw);
+  return () => {
+    off();
+    if (prog) prog.off();
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Prism                                                                */
+/* ------------------------------------------------------------------ */
+function prismHome(el) {
+  const grid = h('div', { class: 'prism-grid' });
+  const panel = h('aside', { class: 'prism-panel' });
+  const status = h('div', { class: 'prism-status' });
+  el.append(
+    h('div', { class: 'prism-home' }, h('div', { class: 'prism-body' }, h('div', { class: 'prism-grid-wrap' }, h('div', { class: 'prism-group' }, t('home.ungrouped')), grid), panel), status)
+  );
+
+  function drawGrid() {
+    grid.innerHTML = '';
+    const cur = (store.selectedInstance() || {}).id;
+    for (const i of store.instances) {
+      grid.append(
+        h(
+          'div',
+          {
+            class: `prism-tile ${i.id === cur ? 'selected' : ''} ${store.running.has(i.id) ? 'running' : ''}`,
+            title: `${i.name}\n${versionText(i)}`,
+            onclick: () => select(i.id),
+            ondblclick: () => launchInstance(i.id),
+            oncontextmenu: (e) => {
+              e.preventDefault();
+              select(i.id);
+              instanceMenu(e.currentTarget, i);
+            },
+          },
+          html(blockSvg(i.icon)),
+          h('div', { class: 'nm' }, i.name)
+        )
+      );
+    }
+    if (!store.instances.length) grid.append(h('div', { class: 'small faint', style: { gridColumn: '1/-1', padding: '20px 4px' } }, t('home.noInstanceDesc')));
+  }
+
+  function instanceMenu(anchor, i) {
+    menu(anchor, [
+      { label: store.running.has(i.id) ? t('home.stop') : t('home.play'), icon: store.running.has(i.id) ? 'stop' : 'play', onClick: () => launchInstance(i.id) },
+      { label: t('instances.edit'), icon: 'edit', onClick: () => openEditInstance(i) },
+      { label: t('instances.details'), icon: 'layers', onClick: () => navigate('instance', { id: i.id }) },
+      { label: t('instances.openFolder'), icon: 'folder', onClick: () => invoke('instances:openFolder', i.id) },
+      '-',
+      { label: t('instances.delete'), icon: 'trash', danger: true, onClick: () => removeInst(i) },
+    ]);
+  }
+
+  async function removeInst(i) {
+    if (!(await confirmDialog({ title: t('instances.deleteTitle'), message: t('instances.deleteMsg', { name: i.name }), danger: true, okText: t('instances.delete') }))) return;
+    try {
+      await invoke('instances:remove', i.id);
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    }
+  }
+
+  let prog = null;
+  function drawPanel() {
+    if (prog) prog.off();
+    panel.innerHTML = '';
+    const i = store.selectedInstance();
+    const b = (ic, label, fn, cls = 'btn', disabled = false) => h('button', { class: cls, disabled, onclick: fn }, html(icon(ic)), label);
+    if (!i) {
+      panel.append(b('plus', t('home.newInstance'), () => openCreateInstance(), 'btn primary'));
+      return;
+    }
+    const running = store.running.has(i.id);
+    panel.append(
+      h('div', { class: 'pi' }, html(blockSvg(i.icon)), h('div', { class: 'nm' }, i.name), h('div', { class: 'sub' }, versionText(i))),
+      b(running ? 'stop' : 'play', running ? t('home.stop') : t('home.play'), () => launchInstance(i.id), 'btn primary', !!store.taskFor(i.id)),
+      b('edit', t('instances.edit'), () => openEditInstance(i)),
+      b('box', t('instance.mods'), () => navigate('instance', { id: i.id, tab: 'mods' })),
+      b('globe', t('instance.saves'), () => navigate('instance', { id: i.id, tab: 'saves' })),
+      b('refresh', t('instance.sync'), () => navigate('instance', { id: i.id, tab: 'sync' })),
+      b('folder', t('instances.openFolder'), () => invoke('instances:openFolder', i.id)),
+      b('terminal', t('nav.logs'), () => navigate('logs', { instanceId: i.id })),
+      h('hr'),
+      b('trash', t('instances.delete'), () => removeInst(i))
+    );
+    prog = taskProgress(i, drawAll);
+    if (prog) panel.append(prog.bar, prog.stage);
+  }
+
+  function drawStatus() {
+    const total = store.instances.reduce((a, i) => a + (i.playTime || 0), 0);
+    const acc = store.currentAccount();
+    status.innerHTML = '';
+    status.append(
+      h('span', {}, t('home.instanceCount', { n: store.instances.length })),
+      h('span', {}, t('home.totalPlay', { time: formatDuration(total, t) })),
+      h('span', { class: 'grow' }),
+      h('span', {}, acc ? `${acc.name} · ${accountLine(acc)}` : t('common.noAccount'))
+    );
+  }
+
+  const drawAll = () => {
+    drawGrid();
+    drawPanel();
+    drawStatus();
+  };
+  drawAll();
+  const off = bindRefresh(drawAll);
+  return () => {
+    off();
+    if (prog) prog.off();
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* BakaXL                                                               */
+/* ------------------------------------------------------------------ */
+function bakaHome(el) {
+  const root = h('div', { class: 'baka-home' });
+  el.append(root);
+  let prog = null;
+  const tip = randomTip();
+  function greeting() {
+    const hr = new Date().getHours();
+    return t(hr < 6 ? 'home.greetNight' : hr < 11 ? 'home.greetMorning' : hr < 14 ? 'home.greetNoon' : hr < 18 ? 'home.greetAfternoon' : 'home.greetEvening');
+  }
+  function draw() {
+    if (prog) prog.off();
+    root.innerHTML = '';
+    const acc = store.currentAccount();
+    const inst = store.selectedInstance();
+    const running = inst && store.running.has(inst.id);
+    root.append(
+      h('div', { class: 'baka-greet' }, h('div', { class: 't1' }, `${greeting()}${acc ? '，' + acc.name : ''}`), h('div', { class: 't2' }, tip)),
+      h(
+        'div',
+        { class: 'baka-launch' },
+        inst
+          ? h(
+              'div',
+              { class: 'baka-inst', onclick: (e) => pickInstance(e.currentTarget) },
+              html(blockSvg(inst.icon)),
+              h('div', { class: 'grow' }, h('div', { class: 'nm ellipsis' }, inst.name), h('div', { class: 'sub ellipsis' }, versionText(inst))),
+              html(icon('more'))
+            )
+          : null,
+        h('button', { class: `baka-go ${running ? 'running' : ''}`, disabled: !!(inst && store.taskFor(inst.id)), onclick: () => launchOrCreate(inst) }, launchLabel(inst))
+      )
+    );
+    prog = taskProgress(inst, draw);
+    if (prog) root.querySelector('.baka-launch').append(prog.bar, prog.stage);
+  }
+  draw();
+  const off = bindRefresh(draw);
+  return () => {
+    off();
+    if (prog) prog.off();
+  };
 }

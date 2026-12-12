@@ -3,9 +3,9 @@ import { h, html, esc } from './dom.js';
 import { icon } from './icons.js';
 import { t, setLanguage } from './i18n.js';
 import { store, invoke, onEvent, initStoreEvents } from './store.js';
-import { registerPage, navigate, renderNav } from './router.js';
+import { registerPage, navigate, renderNav, rerender } from './router.js';
 import { toast, progressBar, setProgress } from './ui.js';
-import { applyTheme, applyUi, activateThemeCss } from './theme.js';
+import { applyTheme, applyUi, activateThemeCss, currentLayout } from './theme.js';
 import { avatar } from './skin.js';
 import { loadPlugins } from './plugin-host.js';
 import { renderHome } from './pages/home.js';
@@ -104,24 +104,18 @@ async function main() {
   await Promise.all([store.refreshInstances(), store.refreshAccounts(), store.refreshLoaders(), store.refreshRunning()]);
   for (const tk of await invoke('tasks:list')) store.tasks.set(tk.id, tk);
 
-  registerPage({ id: 'home', title: () => t('nav.home'), icon: 'home', section: 'core', order: 0, render: renderHome });
-  registerPage({ id: 'instances', title: () => t('nav.instances'), icon: 'cube', section: 'core', order: 10, render: renderInstances });
-  registerPage({ id: 'instance', title: () => t('nav.instances'), icon: 'cube', section: 'hidden', navParent: 'instances', render: renderInstance });
-  registerPage({ id: 'download', title: () => t('nav.download'), icon: 'download', section: 'core', order: 15, render: renderDownload });
-  registerPage({ id: 'optimize', title: () => t('nav.optimize'), icon: 'rocket', section: 'core', order: 17, render: renderOptimize });
-  registerPage({ id: 'network', title: () => t('nav.network'), icon: 'network', section: 'core', order: 18, render: renderNetwork, badge: () => (store.network && store.network.unread ? String(store.network.unread) : '') });
-  registerPage({ id: 'plugins', title: () => t('nav.plugins'), icon: 'puzzle', section: 'core', order: 20, render: renderPlugins });
-  registerPage({ id: 'accounts', title: () => t('nav.accounts'), icon: 'users', section: 'core', order: 30, render: renderAccounts });
-  registerPage({
-    id: 'logs',
-    title: () => t('nav.logs'),
-    icon: 'terminal',
-    section: 'core',
-    order: 40,
-    render: renderLogs,
-    badge: () => (store.running.size ? String(store.running.size) : ''),
-  });
-  registerPage({ id: 'settings', title: () => t('nav.settings'), icon: 'settings', section: 'core', order: 50, render: renderSettings });
+  const runBadge = () => (store.running.size ? String(store.running.size) : '');
+  const netBadge = () => (store.network && store.network.unread ? String(store.network.unread) : '');
+  registerPage({ id: 'home', title: () => t('nav.home'), icon: 'play', group: 'main', order: 0, framed: true, render: renderHome });
+  registerPage({ id: 'instances', title: () => t('nav.instances'), icon: 'cube', group: 'game', order: 5, render: renderInstances });
+  registerPage({ id: 'instance', title: () => t('nav.instances'), icon: 'cube', group: 'hidden', navParent: 'instances', framed: true, render: renderInstance });
+  registerPage({ id: 'download', title: () => t('nav.download'), icon: 'download', group: 'main', order: 10, framed: true, render: renderDownload });
+  registerPage({ id: 'network', title: () => t('nav.network'), icon: 'network', group: 'main', order: 20, render: renderNetwork, badge: netBadge });
+  registerPage({ id: 'settings', title: () => t('nav.settings'), icon: 'settings', group: 'main', order: 30, framed: true, render: renderSettings });
+  registerPage({ id: 'accounts', title: () => t('nav.accounts'), icon: 'user', group: 'more', order: 10, render: renderAccounts });
+  registerPage({ id: 'plugins', title: () => t('nav.plugins'), icon: 'puzzle', group: 'more', order: 20, render: renderPlugins });
+  registerPage({ id: 'optimize', title: () => t('nav.optimize'), icon: 'zap', group: 'more', order: 30, render: renderOptimize });
+  registerPage({ id: 'logs', title: () => t('nav.logs'), icon: 'terminal', group: 'more', order: 40, render: renderLogs, badge: runBadge });
 
   renderAccountChip();
   renderTasks();
@@ -129,10 +123,16 @@ async function main() {
   store.on('tasks', renderTasks);
   store.on('running', renderNav);
   store.on('network', renderNav);
+  let layoutNow = currentLayout();
   store.on('config', (c) => {
     applyTheme(c.theme);
     applyUi(c.ui);
     activateThemeCss(c.theme.preset);
+    if (currentLayout() !== layoutNow) {
+      layoutNow = currentLayout();
+      renderNav();
+      rerender();
+    }
   });
   store.on('exit', (e) => {
     if (e.crashed) {
@@ -147,11 +147,6 @@ async function main() {
   applyUi(store.config.ui);
   const last = sessionStorage.getItem('ocl:page');
   navigate(last || 'home');
-  window.addEventListener('beforeunload', () => {
-    const cur = document.querySelector('.nav-item.active');
-    const page = document.querySelector('.page');
-    if (page) sessionStorage.setItem('ocl:page', page.className.replace(/.*page-(\S+).*/, '$1'));
-  });
 }
 
 main().catch((err) => {

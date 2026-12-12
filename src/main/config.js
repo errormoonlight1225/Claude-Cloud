@@ -16,7 +16,7 @@ const OFFICIAL_SOURCE = 'https://raw.githubusercontent.com/errormoonlight1225/cl
 function defaults() {
   return {
     language: 'auto',
-    theme: { mode: 'light', accent: '#2b7fff', preset: 'pcl' },
+    theme: { mode: 'light', accent: '#1370f3', preset: 'pcl' },
     ui: { layout: 'pcl', background: { type: 'none', path: '', dim: 0.55 } },
     downloadSource: 'official',
     concurrency: 16,

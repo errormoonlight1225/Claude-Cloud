@@ -1,0 +1,13 @@
+{
+  "id": "neoforge-loader",
+  "name": "NeoForge",
+  "version": "1.0.0",
+  "description": "为启动器添加 NeoForge 支持（1.20.1 及以上），自动下载官方安装器并完成安装。",
+  "author": "Open Craft Team",
+  "homepage": "https://neoforged.net/",
+  "main": "main.js",
+  "icon": "icon.svg",
+  "permissions": ["network", "fs", "process"],
+  "tags": ["loader", "mods"],
+  "minLauncherVersion": "1.0.0"
+}

@@ -211,17 +211,19 @@ function installedCard(p) {
       'div',
       { class: 'plugin-title' },
       h('span', { class: 'name' }, p.name),
-      html(`<span class="badge">v${esc(p.version)}</span>`),
-      statusBadge(p),
-      p.hasMain ? html(`<span class="badge warn" title="${esc(t('plugins.fullAccessTip'))}">${icon('shield')}${esc(t('plugins.fullAccess'))}</span>`) : null
+      h('span', { class: 'ver' }, `v${p.version}`),
+      ['error', 'incompatible'].includes(p.status) ? statusBadge(p) : null
     ),
     h('div', { class: 'plugin-desc' }, p.description || t('plugins.noDescription')),
     h(
       'div',
       { class: 'plugin-meta' },
       html(`<span>${icon('user')}${esc(p.author || t('plugins.unknownAuthor'))}</span>`),
-      html(`<span>${icon(p.source === 'market' ? 'store' : 'hardDrive')}${esc(p.source === 'market' ? t('plugins.fromMarket') : t('plugins.fromLocal'))}</span>`),
-      html(`<span class="mono">${esc(p.id)}</span>`)
+      p.builtin
+        ? html(`<span>${icon('box')}${esc(t('plugins.builtin'))}</span>`)
+        : html(`<span>${icon(p.source === 'market' ? 'store' : 'hardDrive')}${esc(p.source === 'market' ? t('plugins.fromMarket') : t('plugins.fromLocal'))}</span>`),
+      html(`<span class="mono">${esc(p.id)}</span>`),
+      p.hasMain ? html(`<span class="warn-text" title="${esc(t('plugins.fullAccessTip'))}">${icon('shield')}${esc(t('plugins.fullAccess'))}</span>`) : null
     ),
     p.error ? h('div', { class: 'plugin-error' }, p.error) : null
   );
@@ -255,8 +257,8 @@ function installedCard(p) {
           },
           { label: t('plugins.openPluginFolder'), icon: 'folder', onClick: () => invoke('plugins:openFolder', p.id) },
           p.homepage ? { label: t('plugins.homepage'), icon: 'external', onClick: () => invoke('shell:openExternal', p.homepage) } : null,
-          '-',
-          {
+          p.builtin ? null : '-',
+          p.builtin ? null : {
             label: t('plugins.uninstall'),
             icon: 'trash',
             danger: true,
@@ -361,7 +363,7 @@ function marketCard(p, reload) {
     h(
       'div',
       { class: 'grow' },
-      h('div', { class: 'plugin-title' }, h('span', { class: 'name' }, p.name), html(`<span class="badge">v${esc(p.version)}</span>`), ...(p.tags || []).slice(0, 3).map((tg) => html(`<span class="badge info">${esc(tg)}</span>`))),
+      h('div', { class: 'plugin-title' }, h('span', { class: 'name' }, p.name), h('span', { class: 'ver' }, `v${p.version}`), (p.tags || []).length ? h('span', { class: 'ver' }, p.tags.slice(0, 3).join(' · ')) : null),
       h('div', { class: 'plugin-desc' }, p.description || t('plugins.noDescription')),
       h(
         'div',

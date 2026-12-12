@@ -1,19 +1,38 @@
 // Page registry and navigation. Plugins register pages through OpenCraft.ui.
+//
+// Pages belong to a group:
+//   main    primary destinations (启动 / 下载 / 联机 / 设置)
+//   game    instance management – reached from the launch page in tab layouts
+//   more    secondary pages (账户 / 插件 / 优化 / 日志 / plugin pages)
+//   hidden  never listed (e.g. the instance detail page)
+//
+// How the groups are shown depends on the layout's navigation mode:
+//   top / toolbar   main pages + a "更多" entry; "more" pages open inside a
+//                   frame with a vertical tab list (like PCL's sub pages)
+//   side / rail     everything listed in the sidebar, grouped
 import { h, html, esc } from './dom.js';
 import { icon, hasIcon } from './icons.js';
 import { t } from './i18n.js';
+import { navMode } from './theme.js';
 
 const pages = new Map();
 let current = null;
+let currentParams = {};
 let cleanup = null;
+let lastMore = null;
+let actionsEl = null;
+let pageEl = null;
 const listeners = new Set();
 
 /**
- * @param {{id, title: string|()=>string, icon?: string, render(el, params)=>(void|fn), section?: 'core'|'plugin'|'hidden', order?, badge?:()=>string}} page
+ * @param {{id, title: string|()=>string, icon?: string, render(el, params)=>(void|fn),
+ *          group?: 'main'|'game'|'more'|'hidden', section?: string, order?, badge?:()=>string, navParent?: string}} page
  */
 export function registerPage(page) {
   if (!page || !page.id || typeof page.render !== 'function') throw new Error('Invalid page');
-  pages.set(page.id, { section: 'plugin', order: 100, ...page });
+  // Back-compat with the older `section` field used by plugins.
+  const group = page.group || (page.section === 'hidden' ? 'hidden' : page.section === 'core' ? 'main' : 'more');
+  pages.set(page.id, { order: 100, ...page, group });
   renderNav();
   return () => {
     pages.delete(page.id);
@@ -26,30 +45,91 @@ export function titleOf(page) {
   return typeof page.title === 'function' ? page.title() : page.title;
 }
 
-function iconHtml(page) {
-  if (!page.icon) return icon('puzzle');
-  if (page.icon.trim().startsWith('<svg')) return page.icon;
-  return hasIcon(page.icon) ? icon(page.icon) : icon('puzzle');
+function iconOf(p) {
+  if (!p.icon) return 'puzzle';
+  if (p.icon.trim().startsWith('<svg')) return p.icon;
+  return hasIcon(p.icon) ? p.icon : 'puzzle';
+}
+const iconHtml = (p) => {
+  const i = iconOf(p);
+  return i.startsWith('<svg') ? i : icon(i);
+};
+
+const sorted = (group) => [...pages.values()].filter((p) => p.group === group).sort((a, b) => a.order - b.order);
+const isTabMode = () => ['top', 'toolbar'].includes(navMode());
+
+/** Which nav entry is highlighted for the current page. */
+function activeId() {
+  if (!current) return null;
+  if (isTabMode()) {
+    if (current.group === 'more') return 'more';
+    if (current.group === 'game' || current.navParent === 'instances') return 'home';
+  }
+  return current.navParent || current.id;
+}
+
+function navButton(p, active, onClick) {
+  const btn = h('button', { class: `nav-item ${active ? 'active' : ''}`, title: titleOf(p), onclick: onClick || (() => navigate(p.id)) });
+  btn.innerHTML = `${iconHtml(p)}<span class="nav-label ellipsis">${esc(titleOf(p))}</span>`;
+  const badge = p.badge && p.badge();
+  if (badge) btn.append(html(`<span class="nav-badge">${esc(badge)}</span>`));
+  return btn;
 }
 
 export function renderNav() {
-  const core = document.getElementById('nav');
-  const plug = document.getElementById('plugin-nav');
-  const plugTitle = document.getElementById('plugin-nav-title');
-  if (!core) return;
-  core.innerHTML = '';
-  plug.innerHTML = '';
-  const list = [...pages.values()].sort((a, b) => a.order - b.order);
-  for (const p of list) {
-    if (p.section === 'hidden') continue;
-    const btn = h('button', { class: `nav-item ${current && (current.id === p.id || current.navParent === p.id) ? 'active' : ''}`, onclick: () => navigate(p.id) });
-    btn.innerHTML = `${iconHtml(p)}<span class="ellipsis">${esc(titleOf(p))}</span>`;
-    const badge = p.badge && p.badge();
-    if (badge) btn.append(html(`<span class="badge accent">${esc(badge)}</span>`));
-    (p.section === 'core' ? core : plug).append(btn);
+  const nav = document.getElementById('nav');
+  if (!nav) return;
+  nav.innerHTML = '';
+  const act = activeId();
+  if (isTabMode()) {
+    for (const p of sorted('main')) nav.append(navButton(p, act === p.id));
+    const more = sorted('more');
+    if (more.length) {
+      const dot = more.some((p) => p.badge && p.badge());
+      const entry = { id: 'more', title: () => t('nav.more'), icon: 'more', badge: () => (dot ? '•' : '') };
+      nav.append(navButton(entry, act === 'more', () => navigate(lastMore && pages.has(lastMore) ? lastMore : more[0].id)));
+    }
+    return;
   }
-  plugTitle.hidden = plug.children.length === 0;
-  plugTitle.textContent = t('nav.pluginPages');
+  // side / rail: full list, grouped
+  const main = sorted('main');
+  for (const p of main.filter((x) => x.id !== 'settings')) {
+    nav.append(navButton(p, act === p.id));
+    if (p.id === 'home') for (const g of sorted('game')) nav.append(navButton(g, act === g.id));
+  }
+  const more = sorted('more');
+  if (more.length) {
+    nav.append(h('div', { class: 'nav-section-title' }, t('nav.more')));
+    for (const p of more) nav.append(navButton(p, act === p.id));
+  }
+  for (const p of main.filter((x) => x.id === 'settings')) nav.append(navButton(p, act === p.id));
+}
+
+/** Vertical tab list (PCL-style sub navigation). items: [{ id, label, icon, badge? } | { section }] */
+export function sideTabs(items, active, onSelect, title) {
+  const el = h('div', { class: 'side-tabs' });
+  if (title) el.append(h('div', { class: 'side-tabs-title' }, title));
+  for (const it of items) {
+    if (it.section) {
+      el.append(h('div', { class: 'side-tabs-section' }, it.section));
+      continue;
+    }
+    const b = h('button', { class: `side-tab ${it.id === active ? 'active' : ''}`, 'data-id': it.id, onclick: () => onSelect(it.id) });
+    b.innerHTML = `${it.icon ? (it.icon.startsWith('<svg') ? it.icon : icon(it.icon)) : ''}<span class="ellipsis">${esc(it.label)}</span>`;
+    if (it.badge) b.append(html(`<span class="nav-badge">${esc(it.badge)}</span>`));
+    el.append(b);
+  }
+  el.select = (id) => {
+    for (const b of el.querySelectorAll('.side-tab')) b.classList.toggle('active', b.dataset.id === id);
+  };
+  return el;
+}
+
+/** A page with a vertical tab list on the left and content on the right. */
+export function subFrame(tabs) {
+  const content = h('div', { class: 'sub-content' });
+  const frame = h('div', { class: 'sub-frame' }, tabs, content);
+  return { frame, content };
 }
 
 export function navigate(id, params = {}) {
@@ -63,13 +143,29 @@ export function navigate(id, params = {}) {
     cleanup = null;
   }
   current = page;
+  currentParams = params;
+  if (page.group === 'more') lastMore = page.id;
   const host = document.getElementById('page-host');
   host.innerHTML = '';
   host.scrollTop = 0;
+  host.dataset.page = page.id;
   document.getElementById('page-title').textContent = titleOf(page);
-  document.getElementById('titlebar-actions').innerHTML = '';
   const el = h('div', { class: `page page-${page.id}` });
-  host.append(el);
+  // In top / toolbar layouts there is no title bar, so page actions sit at the top of the page.
+  actionsEl = isTabMode() && !page.framed ? h('div', { class: 'page-actions' }) : null;
+  pageEl = el;
+  if (actionsEl) el.append(actionsEl);
+  setActions();
+
+  const framed = page.group === 'more' && isTabMode();
+  host.classList.toggle('framed', framed || !!page.framed);
+  if (framed) {
+    const items = sorted('more').map((p) => ({ id: p.id, label: titleOf(p), icon: iconOf(p), badge: p.badge && p.badge() }));
+    const { frame, content } = subFrame(sideTabs(items, page.id, (pid) => navigate(pid)));
+    content.append(el);
+    host.append(frame);
+  } else host.append(el);
+
   try {
     const r = page.render(el, params);
     if (typeof r === 'function') cleanup = r;
@@ -78,11 +174,16 @@ export function navigate(id, params = {}) {
     el.append(h('div', { class: 'plugin-error' }, String(err && err.stack ? err.stack : err)));
   }
   renderNav();
+  try {
+    sessionStorage.setItem('ocl:page', page.id);
+  } catch (_) {
+    /* ignore */
+  }
   for (const fn of listeners) fn(page.id);
 }
 
 export function rerender() {
-  if (current) navigate(current.id);
+  if (current) navigate(current.id, currentParams);
 }
 
 export function currentPage() {
@@ -94,13 +195,17 @@ export function onNavigate(fn) {
   return () => listeners.delete(fn);
 }
 
-/** Put buttons in the title bar for the current page. */
+/** Put buttons in the page's action bar. */
 export function setActions(...nodes) {
-  const host = document.getElementById('titlebar-actions');
-  host.innerHTML = '';
+  const bar = document.getElementById('titlebar-actions');
+  bar.innerHTML = '';
+  if (actionsEl) actionsEl.innerHTML = '';
+  if (actionsEl && !actionsEl.isConnected && pageEl) pageEl.prepend(actionsEl);
+  const host = actionsEl || bar;
   host.append(...nodes.filter(Boolean));
+  document.getElementById('titlebar').classList.toggle('has-actions', bar.children.length > 0);
 }
 
 export function listPages() {
-  return [...pages.values()].map((p) => ({ id: p.id, title: titleOf(p), section: p.section }));
+  return [...pages.values()].map((p) => ({ id: p.id, title: titleOf(p), group: p.group }));
 }

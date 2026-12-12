@@ -2,7 +2,7 @@ import { h, html, esc } from '../dom.js';
 import { icon } from '../icons.js';
 import { t } from '../i18n.js';
 import { store, invoke } from '../store.js';
-import { setActions } from '../router.js';
+import { sideTabs, subFrame } from '../router.js';
 import { modal, toast, select, segmented, errorMessage, emptyState } from '../ui.js';
 import { openCreateInstance } from './instances.js';
 
@@ -16,8 +16,133 @@ const TYPES = [
 const fmtNum = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n));
 
 export function renderDownload(el, params = {}) {
+  let active = params.type || sessionStorage.getItem('ocl:download') || 'game';
+  const tabs = sideTabs(
+    [
+      { section: t('download.groupGame') },
+      { id: 'game', icon: 'cube', label: 'Minecraft' },
+      { section: t('download.groupCommunity') },
+      ...TYPES.map((x) => ({ id: x.value, icon: x.icon, label: t(x.key) })),
+      { section: '' },
+      { id: 'import', icon: 'upload', label: t('download.importPack') },
+    ],
+    active,
+    async (id) => {
+      if (id === 'import') {
+        const f = await invoke('content:pickMrpack');
+        if (f) importPack(f);
+        return;
+      }
+      active = id;
+      sessionStorage.setItem('ocl:download', id);
+      tabs.select(id);
+      draw();
+    }
+  );
+  const { frame, content } = subFrame(tabs);
+  el.append(frame);
+
+  const drop = h('div', { class: 'drop-zone', style: { display: 'none' } }, html(`<div class="qi">${icon('upload')}</div>`), h('div', {}, h('div', { style: { fontWeight: 700 } }, t('download.dropPack')), h('div', { class: 'small faint' }, '.mrpack')));
+  el.append(drop);
+  el.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    drop.style.display = '';
+    drop.classList.add('over');
+  });
+  el.addEventListener('dragleave', (e) => {
+    if (!el.contains(e.relatedTarget)) drop.style.display = 'none';
+  });
+  el.addEventListener('drop', (e) => {
+    e.preventDefault();
+    drop.style.display = 'none';
+    const f = e.dataTransfer.files[0];
+    const p = f && (window.oc.pathForFile(f) || f.path);
+    if (p) importPack(p);
+  });
+
+  let off = null;
+  function draw() {
+    if (off) off();
+    off = null;
+    content.innerHTML = '';
+    content.scrollTop = 0;
+    if (active === 'game') renderGameVersions(content);
+    else off = renderResources(content, active, params);
+  }
+  draw();
+  return () => off && off();
+}
+
+function renderGameVersions(root) {
+  const state = { filter: 'release', search: '' };
+  let manifest = null;
+  const search = h('input', { class: 'input', placeholder: t('instances.searchVersion') });
+  search.addEventListener('input', () => {
+    state.search = search.value.trim();
+    drawList();
+  });
+  const filters = segmented(
+    [
+      { value: 'release', label: t('instances.release') },
+      { value: 'snapshot', label: t('instances.snapshot') },
+      { value: 'old', label: t('instances.old') },
+    ],
+    state.filter,
+    (v) => {
+      state.filter = v;
+      drawList();
+    }
+  );
+  const latest = h('div', { class: 'card dl-latest' });
+  const list = h('div', { class: 'card dl-versions' }, h('div', { class: 'empty' }, h('div', { class: 'spinner', style: { margin: '0 auto' } })));
+  root.append(latest, h('div', { class: 'toolbar' }, filters, h('div', { class: 'input-icon grow', style: { minWidth: '200px' } }, html(icon('search')), search)), list);
+
+  const row = (v, tag) =>
+    h(
+      'div',
+      { class: 'dl-version', onclick: () => openCreateInstance({ version: v.id, filter: v.type === 'snapshot' ? 'snapshot' : v.type === 'release' ? 'release' : 'old' }) },
+      html(`<span class="dl-vicon">${icon('cube')}</span>`),
+      h('div', { class: 'grow' }, h('div', { class: 'dl-vid' }, v.id, tag ? html(` <span class="badge accent">${esc(tag)}</span>`) : null, manifest.installed.has(v.id) ? html(` <span class="badge">${esc(t('instances.installed'))}</span>`) : null), h('div', { class: 'small faint' }, new Date(v.releaseTime).toLocaleString())),
+      html(`<span class="dl-go">${icon('download')}</span>`)
+    );
+
+  function drawLatest() {
+    latest.innerHTML = '';
+    latest.append(h('div', { class: 'section-title' }, t('download.latest')));
+    const rel = manifest.versions.find((v) => v.id === manifest.latest.release);
+    const snap = manifest.versions.find((v) => v.id === manifest.latest.snapshot);
+    if (rel) latest.append(row(rel, t('instances.release')));
+    if (snap && snap !== rel) latest.append(row(snap, t('instances.snapshot')));
+  }
+
+  function drawList() {
+    if (!manifest) return;
+    list.innerHTML = '';
+    let vs = manifest.versions;
+    if (state.filter === 'release') vs = vs.filter((v) => v.type === 'release');
+    else if (state.filter === 'snapshot') vs = vs.filter((v) => v.type === 'snapshot');
+    else vs = vs.filter((v) => v.type === 'old_beta' || v.type === 'old_alpha');
+    if (state.search) vs = vs.filter((v) => v.id.includes(state.search));
+    if (!vs.length) return list.append(h('div', { class: 'empty small' }, t('instances.noVersions')));
+    for (const v of vs.slice(0, 300)) list.append(row(v));
+  }
+
+  Promise.all([invoke('versions:manifest'), invoke('versions:installed')])
+    .then(([man, installed]) => {
+      manifest = { ...man, installed: new Set(installed.map((v) => v.id)) };
+      drawLatest();
+      drawList();
+    })
+    .catch((err) => {
+      latest.remove();
+      list.innerHTML = '';
+      list.append(emptyState('wifiOff', t('instances.manifestFailed'), errorMessage(err)));
+    });
+}
+
+function renderResources(el, type, params) {
   const state = {
-    type: params.type || 'mod',
+    type,
     query: '',
     instanceId: params.instanceId || (store.selectedInstance() || {}).id || null,
     offset: 0,
@@ -25,23 +150,6 @@ export function renderDownload(el, params = {}) {
   };
   const inst = () => store.instances.find((i) => i.id === state.instanceId) || null;
 
-  setActions(
-    h('button', { class: 'btn', onclick: () => openCreateInstance() }, html(icon('cube')), t('download.gameVersion')),
-    h(
-      'button',
-      {
-        class: 'btn primary',
-        onclick: async () => {
-          const f = await invoke('content:pickMrpack');
-          if (f) importPack(f);
-        },
-      },
-      html(icon('upload')),
-      t('download.importPack')
-    )
-  );
-
-  const typeSeg = h('div');
   const search = h('input', { class: 'input', placeholder: t('download.search') });
   let timer;
   search.addEventListener('input', () => {
@@ -67,45 +175,12 @@ export function renderDownload(el, params = {}) {
       load();
     }
   );
-  sortSel.style.width = '150px';
-  const info = h('div', { class: 'small faint', style: { margin: '-6px 0 12px' } });
-  const list = h('div', { class: 'grid' });
-  const pager = h('div', { class: 'row', style: { justifyContent: 'center', marginTop: '16px' } });
+  sortSel.style.width = '130px';
+  const info = h('div', { class: 'small faint', style: { margin: '-4px 0 10px' } });
+  const list = h('div', { class: 'dl-list' });
+  const pager = h('div', { class: 'row', style: { justifyContent: 'center', marginTop: '14px' } });
 
-  const drop = h('div', { class: 'drop-zone', style: { display: 'none' } }, html(`<div class="qi">${icon('upload')}</div>`), h('div', {}, h('div', { style: { fontWeight: 700 } }, t('download.dropPack')), h('div', { class: 'small faint' }, '.mrpack')));
-  el.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    drop.style.display = '';
-    drop.classList.add('over');
-  });
-  el.addEventListener('dragleave', (e) => {
-    if (!el.contains(e.relatedTarget)) drop.style.display = 'none';
-  });
-  el.addEventListener('drop', (e) => {
-    e.preventDefault();
-    drop.style.display = 'none';
-    const f = e.dataTransfer.files[0];
-    const p = f && (window.oc.pathForFile(f) || f.path);
-    if (p) importPack(p);
-  });
-
-  el.append(drop, h('div', { class: 'toolbar' }, typeSeg), h('div', { class: 'toolbar' }, h('div', { class: 'input-icon grow', style: { minWidth: '220px' } }, html(icon('search')), search), instWrap, sortSel), info, list, pager);
-
-  function drawType() {
-    typeSeg.innerHTML = '';
-    typeSeg.append(
-      segmented(
-        TYPES.map((x) => ({ value: x.value, label: t(x.key), icon: x.icon })),
-        state.type,
-        (v) => {
-          state.type = v;
-          state.offset = 0;
-          drawInst();
-          load();
-        }
-      )
-    );
-  }
+  el.append(h('div', { class: 'toolbar' }, h('div', { class: 'input-icon grow', style: { minWidth: '200px' } }, html(icon('search')), search), instWrap, sortSel), info, list, pager);
 
   function drawInst() {
     instWrap.innerHTML = '';
@@ -120,7 +195,7 @@ export function renderDownload(el, params = {}) {
         load();
       }
     );
-    s.style.width = '280px';
+    s.style.width = '260px';
     instWrap.append(s);
   }
 
@@ -160,27 +235,26 @@ export function renderDownload(el, params = {}) {
   }
 
   function card(hit) {
-    const iconEl = h('div', { class: 'plugin-icon' });
+    const iconEl = h('div', { class: 'dl-icon' });
     if (hit.icon) iconEl.append(h('img', { src: hit.icon, alt: '', loading: 'lazy' }));
     else iconEl.textContent = hit.title.slice(0, 1);
     return h(
       'div',
-      { class: 'card plugin-card', style: { cursor: 'pointer' }, onclick: () => openVersions(hit) },
+      { class: 'dl-item', onclick: () => openVersions(hit) },
       iconEl,
       h(
         'div',
-        { class: 'grow' },
-        h('div', { class: 'plugin-title' }, h('span', { class: 'name' }, hit.title), ...hit.categories.slice(0, 4).map((c) => html(`<span class="badge">${esc(c)}</span>`))),
-        h('div', { class: 'plugin-desc' }, hit.description),
+        { class: 'dl-body' },
+        h('div', { class: 'dl-title' }, h('span', { class: 'name' }, hit.title), h('span', { class: 'dl-tags' }, hit.categories.slice(0, 3).join(' · '))),
+        h('div', { class: 'dl-desc' }, hit.description),
         h(
           'div',
-          { class: 'plugin-meta' },
+          { class: 'dl-meta' },
           html(`<span>${icon('user')}${esc(hit.author)}</span>`),
           html(`<span>${icon('download')}${fmtNum(hit.downloads)}</span>`),
           html(`<span>${icon('clock')}${new Date(hit.updated).toLocaleDateString()}</span>`)
         )
-      ),
-      h('div', { class: 'plugin-actions' }, h('button', { class: 'btn sm primary', onclick: (e) => (e.stopPropagation(), openVersions(hit)) }, html(icon('download')), t('download.install')))
+      )
     );
   }
 
@@ -240,7 +314,6 @@ export function renderDownload(el, params = {}) {
     }
   }
 
-  drawType();
   drawInst();
   load();
   return store.on('instances', drawInst);

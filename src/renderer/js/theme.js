@@ -3,80 +3,81 @@
 // register both through OpenCraft.ui.registerLayout / registerTheme.
 import { sceneSvg } from './scene.js';
 
-export const ACCENTS = ['#2b7fff', '#3ddc84', '#a77bff', '#ff7ab6', '#ffb547', '#ff5c6c', '#2dd4bf', '#5c6bc0'];
+export const ACCENTS = ['#1370f3', '#5c6bc0', '#7aa2f7', '#f472b6', '#16a34a', '#e6772e', '#d9434f', '#0f9d9a'];
 
-/** preview: array of [left, top, width, height, colour] rectangles in % (drawn in the picker) */
+/**
+ * Layouts. `nav` decides how pages are listed (see router.js):
+ *   top      accent title bar with a few tabs (PCL CE)
+ *   side     app bar + navigation drawer (HMCL)
+ *   toolbar  desktop toolbar, instance grid, status bar (Prism Launcher)
+ *   rail     slim icon rail over full-window artwork (BakaXL)
+ * preview: [left, top, width, height, colour] rectangles in % for the picker.
+ */
 export const LAYOUTS = new Map([
   [
     'pcl',
     {
       id: 'pcl',
-      name: '经典标签',
-      nameEn: 'Classic tabs',
-      desc: '参考 PCL CE：顶部导航 + 启动面板',
-      descEn: 'Inspired by PCL CE',
-      topNav: true,
-      preview: [[0, 0, 100, 18, 'var(--accent)'], [36, 5, 10, 8, '#fff'], [50, 5, 10, 8, 'rgba(255,255,255,.5)'], [5, 26, 28, 68, '#fff'], [37, 26, 58, 30, '#fff'], [37, 62, 58, 32, '#fff']],
+      nav: 'top',
+      name: 'PCL CE 风格',
+      nameEn: 'PCL CE style',
+      desc: '顶部标签栏，左侧启动面板',
+      descEn: 'Top tabs, launch panel on the left',
+      preview: [[0, 0, 100, 16, 'var(--accent)'], [38, 4, 7, 8, '#fff'], [47, 4, 7, 8, 'rgba(255,255,255,.45)'], [56, 4, 7, 8, 'rgba(255,255,255,.45)'], [0, 16, 30, 84, 'rgba(255,255,255,.75)'], [34, 22, 62, 22, '#fff'], [34, 48, 62, 22, '#fff']],
     },
   ],
   [
-    'ocl',
+    'hmcl',
     {
-      id: 'ocl',
-      name: 'Open Craft',
-      nameEn: 'Open Craft',
-      desc: '默认侧边栏 + 风景大图',
-      descEn: 'Sidebar with a landscape hero',
-      preview: [[0, 0, 24, 100, '#0a0c10'], [3, 10, 18, 8, 'var(--accent)'], [28, 8, 68, 48, '#3b7d34'], [28, 62, 32, 30, '#1a1e29'], [64, 62, 32, 30, '#1a1e29']],
+      id: 'hmcl',
+      nav: 'side',
+      name: 'HMCL 风格',
+      nameEn: 'HMCL style',
+      desc: '应用栏 + 左侧抽屉，右下角启动按钮',
+      descEn: 'App bar, drawer, launch button bottom-right',
+      preview: [[0, 0, 100, 14, 'var(--accent)'], [0, 14, 26, 86, '#fff'], [26, 14, 74, 86, '#7fb069'], [70, 76, 26, 16, 'var(--accent)']],
     },
   ],
   [
-    'material',
+    'prism',
     {
-      id: 'material',
-      name: 'Material',
-      nameEn: 'Material',
-      desc: '参考 HMCL：Material 应用栏与抽屉',
-      descEn: 'Inspired by HMCL',
-      preview: [[0, 0, 26, 100, '#fff'], [0, 0, 26, 18, 'var(--accent-dark)'], [26, 0, 74, 18, 'var(--accent)'], [31, 26, 64, 30, '#fff'], [31, 62, 30, 30, '#fff'], [65, 62, 30, 30, '#fff']],
+      id: 'prism',
+      nav: 'toolbar',
+      name: 'Prism 风格',
+      nameEn: 'Prism style',
+      desc: '工具栏、实例图标网格、右侧操作栏',
+      descEn: 'Toolbar, instance grid, action panel',
+      preview: [[0, 0, 100, 12, '#3a3f4b'], [0, 12, 76, 80, '#272b33'], [6, 20, 12, 14, '#5a6070'], [22, 20, 12, 14, '#5a6070'], [38, 20, 12, 14, '#5a6070'], [76, 12, 24, 80, '#30343d'], [0, 92, 100, 8, '#3a3f4b']],
     },
   ],
   [
-    'compact',
+    'bakaxl',
     {
-      id: 'compact',
-      name: '紧凑',
-      nameEn: 'Compact',
-      desc: '参考 Prism：工具栏 + 高密度列表',
-      descEn: 'Inspired by Prism Launcher',
-      topNav: true,
-      preview: [[0, 0, 100, 13, '#2a2f3a'], [4, 3, 8, 7, '#fff'], [14, 3, 8, 7, 'rgba(255,255,255,.4)'], [4, 20, 20, 34, '#3a4050'], [27, 20, 20, 34, '#3a4050'], [50, 20, 20, 34, '#3a4050'], [73, 20, 20, 34, '#3a4050']],
-    },
-  ],
-  [
-    'glass',
-    {
-      id: 'glass',
-      name: '毛玻璃',
-      nameEn: 'Glass',
-      desc: '参考 BakaXL：全屏背景 + 毛玻璃面板',
-      descEn: 'Inspired by BakaXL',
-      preview: [[0, 0, 100, 100, 'linear-gradient(160deg,#5aa9f0,#4f9a4a)'], [0, 0, 24, 100, 'rgba(255,255,255,.35)'], [30, 30, 64, 30, 'rgba(255,255,255,.4)'], [30, 66, 64, 26, 'rgba(255,255,255,.4)']],
+      id: 'bakaxl',
+      nav: 'rail',
+      name: 'BakaXL 风格',
+      nameEn: 'BakaXL style',
+      desc: '全屏背景，图标导航栏，毛玻璃面板',
+      descEn: 'Full artwork, icon rail, frosted panels',
+      preview: [[0, 0, 100, 100, '#5d8fbf'], [0, 60, 100, 40, '#4f7d3c'], [0, 0, 10, 100, 'rgba(0,0,0,.35)'], [62, 70, 34, 22, 'rgba(255,255,255,.55)']],
     },
   ],
 ]);
 
+/** Old layout ids (earlier builds) → current ids. */
+const LAYOUT_ALIASES = { ocl: 'hmcl', material: 'hmcl', compact: 'prism', glass: 'bakaxl' };
+export const layoutId = (id) => (LAYOUTS.has(id) ? id : LAYOUTS.has(LAYOUT_ALIASES[id]) ? LAYOUT_ALIASES[id] : 'pcl');
+
 export const THEMES = new Map([
-  ['pcl', { id: 'pcl', name: '晴空蓝 (PCL 风格)', layout: 'pcl', mode: 'light', accent: '#2b7fff' }],
-  ['ocl', { id: 'ocl', name: '苔原绿 (Open Craft)', layout: 'ocl', mode: 'dark', accent: '#3ddc84' }],
-  ['hmcl', { id: 'hmcl', name: '靛青 (HMCL 风格)', layout: 'material', mode: 'light', accent: '#5c6bc0' }],
-  ['prism', { id: 'prism', name: '暗夜紫 (Prism 风格)', layout: 'compact', mode: 'dark', accent: '#8b7cf6' }],
-  ['bakaxl', { id: 'bakaxl', name: '樱色玻璃 (BakaXL 风格)', layout: 'glass', mode: 'dark', accent: '#ff7ab6', background: { type: 'scene' } }],
+  ['pcl', { id: 'pcl', name: 'PCL CE', layout: 'pcl', mode: 'light', accent: '#1370f3' }],
+  ['hmcl', { id: 'hmcl', name: 'HMCL', layout: 'hmcl', mode: 'light', accent: '#5c6bc0' }],
+  ['prism', { id: 'prism', name: 'Prism', layout: 'prism', mode: 'dark', accent: '#7aa2f7' }],
+  ['bakaxl', { id: 'bakaxl', name: 'BakaXL', layout: 'bakaxl', mode: 'dark', accent: '#f472b6', background: { type: 'scene' } }],
 ]);
 
 const layoutStyles = new Map();
 let mql = null;
-let current = { mode: 'light', accent: '#2b7fff' };
+let current = { mode: 'light', accent: '#1370f3' };
 let currentUi = { layout: 'pcl', background: { type: 'none' } };
 const listeners = new Set();
 
@@ -120,21 +121,23 @@ export function applyTheme(theme = {}) {
 export function applyUi(ui = {}) {
   currentUi = { ...currentUi, ...ui, background: { ...(currentUi.background || {}), ...((ui && ui.background) || {}) } };
   const root = document.documentElement;
-  const layout = LAYOUTS.get(currentUi.layout) || LAYOUTS.get('pcl');
-  for (const l of LAYOUTS.keys()) root.classList.toggle(`layout-${l}`, l === layout.id);
+  const layout = LAYOUTS.get(layoutId(currentUi.layout));
+  for (const c of [...root.classList]) if (c.startsWith('layout-') && c !== `layout-${layout.id}`) root.classList.remove(c);
+  root.classList.add(`layout-${layout.id}`);
+  root.dataset.nav = layout.nav || 'side';
   root.dataset.layout = layout.id;
 
   // Window controls live in the top bar for top-navigation layouts.
   const wc = document.getElementById('window-controls');
   if (wc) {
-    const target = layout.topNav ? document.querySelector('.sidebar') : document.getElementById('titlebar');
+    const target = ['top', 'toolbar'].includes(layout.nav) ? document.querySelector('.sidebar') : document.getElementById('titlebar');
     if (target && wc.parentElement !== target) target.append(wc);
   }
 
   // Background
   let bg = document.querySelector('.app-bg');
   let type = currentUi.background.type || 'none';
-  if (type === 'none' && layout.id === 'glass') type = 'scene';
+  if (type === 'none' && (layout.id === 'bakaxl' || layout.id === 'hmcl')) type = 'scene';
   if (type === 'none') {
     if (bg) bg.remove();
     root.classList.remove('has-bg');
@@ -163,7 +166,11 @@ export function applyUi(ui = {}) {
 }
 
 export function currentLayout() {
-  return (LAYOUTS.get(currentUi.layout) || LAYOUTS.get('pcl')).id;
+  return layoutId(currentUi.layout);
+}
+
+export function navMode() {
+  return (LAYOUTS.get(currentLayout()) || {}).nav || 'side';
 }
 
 export function onLayoutChange(fn) {
@@ -173,7 +180,7 @@ export function onLayoutChange(fn) {
 
 export function registerLayout(layout) {
   if (!layout || !layout.id) throw new Error('layout.id is required');
-  LAYOUTS.set(layout.id, { preview: [], ...layout });
+  LAYOUTS.set(layout.id, { preview: [], nav: 'side', ...layout });
   if (layout.css) {
     const style = document.createElement('style');
     style.textContent = layout.css;
@@ -215,8 +222,8 @@ export function presetPatch(id) {
   const t = THEMES.get(id);
   if (!t) return null;
   return {
-    theme: { mode: t.mode || 'dark', accent: t.accent || '#3ddc84', preset: id },
-    ui: { layout: t.layout || 'ocl', background: t.background || { type: 'none' } },
+    theme: { mode: t.mode || 'light', accent: t.accent || '#1370f3', preset: id },
+    ui: { layout: t.layout || 'pcl', background: t.background || { type: 'none' } },
   };
 }
 

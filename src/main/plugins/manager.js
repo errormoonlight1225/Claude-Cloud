@@ -42,6 +42,12 @@ class PluginManager {
   }
 
   /* ---------------- discovery & lifecycle ---------------- */
+  /** Plugins shipped inside the app (mod loaders). A user-installed copy with the same id wins. */
+  builtinDir() {
+    const packaged = process.resourcesPath ? path.join(process.resourcesPath, 'builtin-plugins') : null;
+    return packaged && fs.existsSync(packaged) ? packaged : path.join(__dirname, '..', '..', '..', 'builtin-plugins');
+  }
+
   async loadAll() {
     fs.mkdirSync(this.dir(), { recursive: true });
     for (const name of fs.readdirSync(this.dir())) {
@@ -49,9 +55,26 @@ class PluginManager {
       if (name.startsWith('.') || !fs.statSync(dir).isDirectory()) continue;
       await this.register(dir);
     }
+    const bdir = this.builtinDir();
+    if (fs.existsSync(bdir)) {
+      for (const name of fs.readdirSync(bdir)) {
+        const dir = path.join(bdir, name);
+        if (name.startsWith('.') || !fs.statSync(dir).isDirectory()) continue;
+        let manifest;
+        try {
+          manifest = this.readManifest(dir);
+        } catch (_) {
+          continue;
+        }
+        const user = this.plugins.get(manifest.id);
+        if (user && this.core.platform.compareVersions(user.manifest.version, manifest.version) >= 0) continue;
+        if (user) await this.deactivate(manifest.id);
+        await this.register(dir, { builtin: true });
+      }
+    }
   }
 
-  async register(dir) {
+  async register(dir, { builtin = false } = {}) {
     let manifest;
     try {
       manifest = this.readManifest(dir);
@@ -62,6 +85,7 @@ class PluginManager {
     const plugin = {
       manifest,
       dir,
+      builtin,
       status: 'inactive',
       error: null,
       module: null,
@@ -236,6 +260,7 @@ class PluginManager {
   async uninstall(id, { keepData = false } = {}) {
     const plugin = this.plugins.get(id);
     if (!plugin) return;
+    if (plugin.builtin) throw new Error('PLUGIN_BUILTIN');
     await this.deactivate(id);
     this.plugins.delete(id);
     fs.rmSync(plugin.dir, { recursive: true, force: true });
@@ -265,6 +290,7 @@ class PluginManager {
       homepage: m.homepage || '',
       permissions: m.permissions || [],
       icon: m.icon ? `oc://plugin/${m.id}/${m.icon}` : null,
+      builtin: !!p.builtin,
       hasMain: !!m.main,
       hasRenderer: !!m.renderer || !!(m.styles && m.styles.length),
       status: p.status,

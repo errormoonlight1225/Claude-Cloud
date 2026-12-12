@@ -3,63 +3,55 @@ import { icon } from '../icons.js';
 import { t, setLanguage, LANGUAGES, getLanguage } from '../i18n.js';
 import { store, invoke } from '../store.js';
 import { toggle, segmented, select, settingRow, toast, errorMessage } from '../ui.js';
-import { ACCENTS, LAYOUTS, THEMES, presetPatch, previewHtml } from '../theme.js';
+import { ACCENTS, LAYOUTS, THEMES, presetPatch, previewHtml, currentLayout } from '../theme.js';
 import { settingsSections } from '../plugin-host.js';
-import { rerender } from '../router.js';
+import { rerender, sideTabs, subFrame } from '../router.js';
 import { dontClickButton } from '../fun.js';
 
 export function renderSettings(el, params = {}) {
   const sections = [
-    { id: 'general', icon: 'settings', title: t('settings.general'), render: general },
-    { id: 'appearance', icon: 'palette', title: t('settings.appearance'), render: appearance },
-    { id: 'game', icon: 'cube', title: t('settings.game'), render: game },
+    { section: t('settings.groupGame') },
+    { id: 'game', icon: 'play', title: t('settings.launchOpts'), render: game },
     { id: 'java', icon: 'coffee', title: 'Java', render: java },
     { id: 'download', icon: 'download', title: t('settings.download'), render: download },
+    { section: t('settings.groupLauncher') },
+    { id: 'appearance', icon: 'palette', title: t('settings.appearance'), render: appearance },
+    { id: 'general', icon: 'settings', title: t('settings.general'), render: general },
     { id: 'account', icon: 'user', title: t('settings.account'), render: account },
     { id: 'network', icon: 'network', title: t('settings.network'), render: network },
-    ...settingsSections().map((s) => ({ id: `plugin-${s.id}`, icon: 'puzzle', title: s.title, render: (c) => s.render(c), plugin: true })),
+    ...(settingsSections().length ? [{ section: t('nav.plugins') }] : []),
+    ...settingsSections().map((s) => ({ id: `plugin-${s.id}`, icon: 'puzzle', title: s.title, render: (c) => s.render(c) })),
+    { section: '' },
     { id: 'about', icon: 'info', title: t('settings.about'), render: about },
   ];
-  const nav = h('div', { class: 'settings-nav' });
-  const content = h('div');
-  el.append(h('div', { class: 'settings-layout' }, nav, content));
-
-  const blocks = {};
-  for (const s of sections) {
-    const card = h('div', { class: 'card settings-section', id: `set-${s.id}` }, h('h3', {}, s.title));
+  const real = sections.filter((s) => s.id);
+  let active = real.some((s) => s.id === params.section) ? params.section : sessionStorage.getItem('ocl:settings') || 'game';
+  if (!real.some((s) => s.id === active)) active = 'game';
+  const tabs = sideTabs(
+    sections.map((s) => (s.id ? { id: s.id, label: s.title, icon: s.icon } : { section: s.section })),
+    active,
+    (id) => {
+      active = id;
+      sessionStorage.setItem('ocl:settings', id);
+      tabs.select(id);
+      draw();
+    }
+  );
+  const { frame, content } = subFrame(tabs);
+  el.append(frame);
+  function draw() {
+    const s = real.find((x) => x.id === active);
+    content.innerHTML = '';
+    content.scrollTop = 0;
+    const card = h('div', { class: 'card settings-section' });
     try {
       s.render(card);
     } catch (err) {
       card.append(h('div', { class: 'plugin-error' }, String(err)));
     }
-    blocks[s.id] = card;
     content.append(card);
-    nav.append(
-      h(
-        'button',
-        {
-          'data-id': s.id,
-          onclick: () => {
-            card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          },
-        },
-        html(icon(s.icon)),
-        s.title
-      )
-    );
   }
-  const host = document.getElementById('page-host');
-  const onScroll = () => {
-    let active = sections[0].id;
-    for (const s of sections) if (blocks[s.id].offsetTop - host.scrollTop < 120) active = s.id;
-    nav.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.id === active));
-  };
-  host.addEventListener('scroll', onScroll);
-  setTimeout(() => {
-    if (params.section && blocks[params.section]) blocks[params.section].scrollIntoView({ block: 'start' });
-    onScroll();
-  }, 30);
-  return () => host.removeEventListener('scroll', onScroll);
+  draw();
 }
 
 const cfg = () => store.config;
@@ -98,34 +90,17 @@ function general(c) {
 
 function appearance(c) {
   const en = getLanguage() !== 'zh-CN';
-  const presets = h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '8px', padding: '4px 0 14px' } });
-  for (const th of THEMES.values()) {
-    presets.append(
-      h(
-        'button',
-        {
-          class: `btn sm ${cfg().theme.preset === th.id ? 'primary' : ''}`,
-          onclick: async () => {
-            await patch(presetPatch(th.id));
-            rerender();
-          },
-        },
-        h('span', { style: { width: '10px', height: '10px', borderRadius: '50%', background: th.accent, display: 'inline-block', boxShadow: '0 0 0 2px rgba(255,255,255,.6)' } }),
-        th.name
-      )
-    );
-  }
-  c.append(h('div', { class: 'small faint' }, t('settings.presetsDesc')), presets);
-
   const picker = h('div', { class: 'layout-picker' });
+  const cur = currentLayout();
   for (const l of LAYOUTS.values()) {
+    const preset = [...THEMES.values()].find((th) => th.layout === l.id);
     picker.append(
       h(
         'div',
         {
-          class: `layout-option ${(cfg().ui || {}).layout === l.id ? 'active' : ''}`,
+          class: `layout-option ${cur === l.id ? 'active' : ''}`,
           onclick: async () => {
-            await patch({ ui: { layout: l.id } });
+            await patch(preset ? presetPatch(preset.id) : { ui: { layout: l.id } });
             rerender();
           },
         },
@@ -135,7 +110,7 @@ function appearance(c) {
       )
     );
   }
-  c.append(h('div', { class: 'setting-row', style: { paddingBottom: 0 } }, h('div', { class: 'label' }, h('div', { class: 't' }, t('settings.layout')), h('div', { class: 'd' }, t('settings.layoutDesc')))), picker);
+  c.append(h('div', { class: 'small faint' }, t('settings.layoutDesc')), picker);
 
   c.append(
     settingRow({

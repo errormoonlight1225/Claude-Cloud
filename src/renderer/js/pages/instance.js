@@ -2,13 +2,13 @@
 // server sync and quick actions.
 import { h, html, esc, timeAgo, formatDuration } from '../dom.js';
 import { icon } from '../icons.js';
-import { blockSvg, BLOCK_TINT } from '../blocks.js';
+import { blockSvg } from '../blocks.js';
 import { t } from '../i18n.js';
 import { store, invoke, onEvent } from '../store.js';
-import { navigate, setActions } from '../router.js';
+import { navigate, sideTabs, subFrame } from '../router.js';
 import { toast, menu, confirmDialog, toggle, errorMessage, emptyState, modal } from '../ui.js';
 import { launchInstance, loaderName } from '../actions.js';
-import { openEditInstance } from './instances.js';
+import { openEditInstance, removeInstance } from './instances.js';
 import { renderSyncTab } from './sync.js';
 
 const KIND_TABS = [
@@ -28,71 +28,78 @@ export function renderInstance(el, params = {}) {
     el.append(emptyState('cube', t('instances.noMatch')));
     return;
   }
-  let tab = params.tab || 'mods';
+  let tab = params.tab || sessionStorage.getItem('ocl:instTab') || 'overview';
+  if (tab !== 'overview' && !KIND_TABS.some((k) => k[0] === tab)) tab = 'overview';
   document.getElementById('page-title').textContent = inst.name;
-  setActions(
-    h('button', { class: 'btn', onclick: () => navigate('instances') }, '‹ ', t('nav.instances')),
-    h('button', { class: 'btn', onclick: () => navigate('download', { instanceId: inst.id }) }, html(icon('download')), t('instance.getContent'))
-  );
 
-  const tint = BLOCK_TINT[inst.icon] || BLOCK_TINT.grass;
-  const running = store.running.has(inst.id);
-  const header = h(
-    'div',
-    { class: 'card', style: { display: 'flex', gap: '18px', alignItems: 'center', background: `radial-gradient(circle at 60px 50%, ${tint[0]}66, transparent 260px), var(--bg-elev)` } },
-    html(blockSvg(inst.icon, 'lg')),
-    h(
-      'div',
-      { class: 'grow' },
-      h('div', { style: { fontSize: '22px', fontWeight: 800 } }, inst.name),
+  const tabs = sideTabs(
+    [
+      { id: 'overview', icon: 'info', label: t('instance.overview') },
+      { section: t('instance.content') },
+      ...KIND_TABS.map(([id, ic, key]) => ({ id, icon: ic, label: t(key) })),
+      { section: '' },
+      { id: 'back', icon: 'chevronLeft', label: t('instance.back') },
+    ],
+    tab,
+    (id) => {
+      if (id === 'back') return navigate('instances');
+      tab = id;
+      sessionStorage.setItem('ocl:instTab', id);
+      tabs.select(id);
+      drawBody();
+    },
+    inst.name
+  );
+  const { frame, content: body } = subFrame(tabs);
+  el.append(frame);
+
+  function overview() {
+    const running = store.running.has(inst.id);
+    const ln = loaderName(inst.loader);
+    body.append(
       h(
         'div',
-        { class: 'inst-tags' },
-        html(`<span class="badge">${esc(inst.mcVersion)}</span>`),
-        loaderName(inst.loader) ? html(`<span class="badge info">${esc(loaderName(inst.loader))}</span>`) : html(`<span class="badge">${esc(t('instances.vanilla'))}</span>`),
-        html(`<span class="badge">${icon('clock')}${esc(timeAgo(inst.lastPlayed, t))}</span>`),
-        html(`<span class="badge">${esc(formatDuration(inst.playTime || 0, t))}</span>`)
+        { class: 'card inst-overview' },
+        html(blockSvg(inst.icon)),
+        h(
+          'div',
+          { class: 'grow' },
+          h('div', { class: 'inst-overview-name' }, inst.name),
+          h('div', { class: 'small faint' }, [inst.mcVersion, ln || t('instances.vanilla'), `${t('instances.lastPlayed')} ${timeAgo(inst.lastPlayed, t)}`, formatDuration(inst.playTime || 0, t)].join(' · '))
+        ),
+        h('button', { class: `btn ${running ? 'danger solid' : 'primary'}`, onclick: () => launchInstance(inst.id) }, html(icon(running ? 'stop' : 'play')), running ? t('home.stop') : t('home.play'))
       )
-    ),
-    h('div', { class: 'row' },
-      h('button', { class: 'btn', onclick: () => invoke('instances:openFolder', inst.id) }, html(icon('folder')), t('instances.openFolder')),
-      h('button', { class: 'btn', onclick: () => openEditInstance(inst) }, html(icon('edit')), t('instances.edit')),
-      h('button', {
-        class: 'btn icon-only',
-        html: icon('more'),
-        onclick: (e) =>
-          menu(e.currentTarget, [
-            { label: t('instance.exportScript'), icon: 'terminal', onClick: () => exportScript(inst) },
-            { label: t('instances.repair'), icon: 'refresh', onClick: () => invoke('instances:install', inst.id).catch((err) => toast(errorMessage(err), 'error')) },
-            { label: t('instance.crashReports'), icon: 'alert', onClick: () => invoke('instances:openFolder', inst.id, 'crash-reports') },
-          ]),
-      }),
-      h('button', { class: `btn ${running ? 'danger solid' : 'primary'}`, onclick: () => launchInstance(inst.id) }, html(icon(running ? 'stop' : 'play')), running ? t('home.stop') : t('home.play'))
-    )
-  );
-
-  const tabs = h('div', { class: 'tabs', style: { marginTop: '18px' } });
-  const body = h('div');
-  el.append(header, tabs, body);
-
-  function drawTabs() {
-    tabs.innerHTML = '';
-    for (const [id, ic, key] of KIND_TABS) {
-      tabs.append(h('button', { class: tab === id ? 'active' : '', onclick: () => ((tab = id), drawTabs(), drawBody()) }, html(icon(ic)), t(key)));
-    }
+    );
+    const act = (ic, label, fn, cls = '') => h('button', { class: `btn ${cls}`, onclick: fn }, html(icon(ic)), label);
+    body.append(
+      h('div', { class: 'section-title' }, t('instance.quick')),
+      h(
+        'div',
+        { class: 'inst-actions' },
+        act('edit', t('instances.edit'), () => openEditInstance(inst)),
+        act('folder', t('instances.openFolder'), () => invoke('instances:openFolder', inst.id)),
+        act('download', t('instance.getContent'), () => navigate('download', { instanceId: inst.id, type: 'mod' })),
+        act('terminal', t('instance.exportScript'), () => exportScript(inst)),
+        act('refresh', t('instances.repair'), () => invoke('instances:install', inst.id).catch((err) => toast(errorMessage(err), 'error'))),
+        act('alert', t('instance.crashReports'), () => invoke('instances:openFolder', inst.id, 'crash-reports')),
+        act('trash', t('instances.delete'), async () => (await removeInstance(inst)) && navigate('instances'), 'danger')
+      )
+    );
   }
 
   async function drawBody() {
     body.innerHTML = '';
+    body.scrollTop = 0;
+    if (tab === 'overview') return overview();
     if (tab === 'sync') return renderSyncTab(body, inst);
     const toolbar = h('div', { class: 'toolbar' });
-    const listEl = h('div', { class: 'grid', style: { gap: '8px' } });
+    const listEl = h('div');
     body.append(toolbar, listEl);
     let items = [];
     let query = '';
     const search = h('input', { class: 'input', placeholder: t('instance.filter') });
     search.addEventListener('input', () => ((query = search.value.toLowerCase()), draw()));
-    toolbar.append(h('div', { class: 'input-icon' }, html(icon('search')), search), h('div', { class: 'grow' }));
+    toolbar.append(h('div', { class: 'input-icon grow', style: { maxWidth: '300px' } }, html(icon('search')), search), h('div', { class: 'grow' }));
     if (['mods', 'resourcepacks', 'shaderpacks'].includes(tab)) {
       toolbar.append(
         h('button', {
@@ -144,21 +151,23 @@ export function renderInstance(el, params = {}) {
         listEl.append(grid);
         return;
       }
-      if (tab === 'mods') listEl.append(h('div', { class: 'small faint' }, t('instance.modCount', { n: items.length, e: items.filter((i) => i.enabled).length })));
+      if (tab === 'mods') listEl.append(h('div', { class: 'small faint', style: { margin: '-4px 0 10px' } }, t('instance.modCount', { n: items.length, e: items.filter((i) => i.enabled).length })));
+      const box = h('div', { class: 'dl-list' });
+      listEl.append(box);
       for (const it of filtered) {
         const m = it.meta || {};
-        const ic = h('div', { class: 'plugin-icon', style: { width: '40px', height: '40px', borderRadius: '10px', fontSize: '16px' } });
+        const ic = h('div', { class: 'dl-icon sm' });
         if (m.icon || it.icon) ic.append(h('img', { src: m.icon || it.icon, style: { imageRendering: 'pixelated' } }));
         else ic.innerHTML = icon(KIND_TABS.find((k) => k[0] === tab)[1]);
         const row = h(
           'div',
-          { class: 'card plugin-card', style: { padding: '12px 14px', alignItems: 'center', opacity: it.enabled ? 1 : 0.55 } },
+          { class: `dl-item file-row ${it.enabled ? '' : 'disabled'}` },
           ic,
           h(
             'div',
-            { class: 'grow' },
-            h('div', { class: 'plugin-title' }, h('span', { class: 'name', style: { fontSize: '14px' } }, m.name || it.name), m.version ? html(`<span class="badge">${esc(m.version)}</span>`) : null, m.loader ? html(`<span class="badge info">${esc(m.loader)}</span>`) : null),
-            h('div', { class: 'small faint ellipsis', style: { marginTop: '4px' } }, m.description ? m.description.split('\n')[0] : `${it.file}${it.size ? ' · ' + fmtSize(it.size) : ''}`)
+            { class: 'dl-body' },
+            h('div', { class: 'dl-title' }, h('span', { class: 'name' }, m.name || it.name), h('span', { class: 'dl-tags' }, [m.version, m.loader].filter(Boolean).join(' · '))),
+            h('div', { class: 'dl-desc' }, m.description ? m.description.split('\n')[0] : `${it.file}${it.size ? ' · ' + fmtSize(it.size) : ''}`)
           ),
           tab === 'mods' || tab === 'resourcepacks' || tab === 'shaderpacks'
             ? toggle(it.enabled, async () => {
@@ -186,7 +195,7 @@ export function renderInstance(el, params = {}) {
               ]),
           })
         );
-        listEl.append(row);
+        box.append(row);
       }
     }
 
@@ -203,7 +212,6 @@ export function renderInstance(el, params = {}) {
     reload();
   }
 
-  drawTabs();
   drawBody();
   const off = onEvent('local:changed', (e) => e && e.instanceId === inst.id && tab !== 'sync' && drawBody());
   return off;

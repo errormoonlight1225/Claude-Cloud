@@ -1,11 +1,12 @@
 import { h, html, esc, timeAgo, formatDuration } from '../dom.js';
 import { icon } from '../icons.js';
-import { blockSvg, BLOCK_TYPES, BLOCK_TINT } from '../blocks.js';
+import { blockSvg, BLOCK_TYPES } from '../blocks.js';
 import { t } from '../i18n.js';
 import { store, invoke } from '../store.js';
-import { setActions, navigate } from '../router.js';
+import { navigate } from '../router.js';
 import { modal, toast, menu, confirmDialog, segmented, select, progressBar, setProgress, toggle, errorMessage, emptyState } from '../ui.js';
 import { launchInstance, loaderName } from '../actions.js';
+import { currentLayout } from '../theme.js';
 
 export function renderInstances(el, params = {}) {
   if (params.open && store.instances.some((i) => i.id === params.open)) {
@@ -18,65 +19,60 @@ export function renderInstances(el, params = {}) {
     query = search.value.toLowerCase();
     renderGrid();
   });
-  setActions(h('button', { class: 'btn primary', onclick: () => openCreateInstance() }, html(icon('plus')), t('instances.new')));
-  const grid = h('div', { class: 'grid cols-auto' });
+  const tiles = currentLayout() === 'prism';
+  const grid = h('div', { class: tiles ? 'inst-tiles' : 'inst-list' });
   el.append(
-    h('div', { class: 'toolbar' }, h('div', { class: 'input-icon' }, html(icon('search')), search), h('div', { class: 'grow' }), h('span', { class: 'faint small' }, t('instances.count', { n: store.instances.length }))),
+    h(
+      'div',
+      { class: 'toolbar' },
+      h('div', { class: 'input-icon grow', style: { maxWidth: '320px' } }, html(icon('search')), search),
+      h('div', { class: 'grow' }),
+      h('span', { class: 'faint small' }, t('instances.count', { n: store.instances.length })),
+      h('button', { class: 'btn', onclick: () => navigate('download', { type: 'modpack' }) }, html(icon('upload')), t('download.importPack')),
+      h('button', { class: 'btn primary', onclick: () => openCreateInstance() }, html(icon('plus')), t('instances.new'))
+    ),
     grid
   );
+
+  function instMenu(inst, anchor) {
+    menu(anchor, [
+      { label: t('instances.details'), icon: 'layers', onClick: () => navigate('instance', { id: inst.id }) },
+      { label: t('instances.edit'), icon: 'edit', onClick: () => openEditInstance(inst) },
+      { label: t('instances.openFolder'), icon: 'folder', onClick: () => invoke('instances:openFolder', inst.id) },
+      { label: t('instances.openMods'), icon: 'box', onClick: () => invoke('instances:openFolder', inst.id, 'mods') },
+      { label: t('instances.repair'), icon: 'refresh', onClick: () => invoke('instances:install', inst.id).catch((err) => toast(errorMessage(err), 'error')) },
+      '-',
+      { label: t('instances.delete'), icon: 'trash', danger: true, onClick: () => removeInstance(inst) },
+    ]);
+  }
 
   function card(inst) {
     const selected = store.selectedInstance() && store.selectedInstance().id === inst.id;
     const running = store.running.has(inst.id);
-    const tint = BLOCK_TINT[inst.icon] || BLOCK_TINT.grass;
     const ln = loaderName(inst.loader);
+    const sub = [inst.mcVersion, ln || t('instances.vanilla'), inst.lastPlayed ? `${t('instances.lastPlayed')} ${timeAgo(inst.lastPlayed, t)}` : null].filter(Boolean).join(' · ');
     const c = h('div', {
-      class: `card inst-card ${selected ? 'selected' : ''}`,
+      class: `${tiles ? 'inst-tile' : 'inst-row'} ${selected ? 'selected' : ''} ${running ? 'running' : ''}`,
       title: t('instances.dblHint'),
       onclick: () => invoke('config:set', 'selectedInstance', inst.id),
       ondblclick: () => navigate('instance', { id: inst.id }),
+      oncontextmenu: (e) => (e.preventDefault(), instMenu(inst, e.currentTarget)),
     });
-    c.append(
-      h('div', { class: 'inst-cover', style: { background: `radial-gradient(circle at 50% 70%, ${tint[0]}, ${tint[1]})` }, html: blockSvg(inst.icon) }),
-      h(
-        'div',
-        { class: 'inst-body' },
-        h('div', { class: 'inst-name ellipsis' }, inst.name),
+    if (tiles) {
+      c.append(h('div', { class: 'inst-tile-icon', html: blockSvg(inst.icon) }), h('div', { class: 'inst-tile-name' }, inst.name), h('div', { class: 'inst-tile-sub' }, `${inst.mcVersion}${ln ? ' · ' + ln : ''}`));
+    } else {
+      c.append(
+        h('div', { class: 'inst-row-icon', html: blockSvg(inst.icon) }),
+        h('div', { class: 'inst-row-body' }, h('div', { class: 'inst-row-name ellipsis' }, inst.name, running ? html(` <span class="badge accent">${esc(t('home.running'))}</span>`) : null), h('div', { class: 'inst-row-sub ellipsis' }, sub)),
         h(
           'div',
-          { class: 'inst-tags' },
-          html(`<span class="badge">${esc(inst.mcVersion)}</span>`),
-          ln ? html(`<span class="badge info">${esc(ln)}</span>`) : html(`<span class="badge">${esc(t('instances.vanilla'))}</span>`),
-          running ? html(`<span class="badge accent">${icon('zap')}${esc(t('home.running'))}</span>`) : null
-        ),
-        h('div', { class: 'inst-foot' }, h('span', {}, `${t('instances.lastPlayed')} ${timeAgo(inst.lastPlayed, t)}`), h('span', {}, formatDuration(inst.playTime || 0, t)))
-      ),
-      h('button', {
-        class: `inst-play ${running ? 'running' : ''}`,
-        html: icon(running ? 'stop' : 'play'),
-        title: running ? t('home.stop') : t('home.play'),
-        onclick: (e) => {
-          e.stopPropagation();
-          launchInstance(inst.id);
-        },
-      }),
-      h('button', {
-        class: 'btn sm icon-only inst-menu',
-        html: icon('more'),
-        onclick: (e) => {
-          e.stopPropagation();
-          menu(e.currentTarget, [
-            { label: t('instances.details'), icon: 'layers', onClick: () => navigate('instance', { id: inst.id }) },
-            { label: t('instances.edit'), icon: 'edit', onClick: () => openEditInstance(inst) },
-            { label: t('instances.openFolder'), icon: 'folder', onClick: () => invoke('instances:openFolder', inst.id) },
-            { label: t('instances.openMods'), icon: 'box', onClick: () => invoke('instances:openFolder', inst.id, 'mods') },
-            { label: t('instances.repair'), icon: 'refresh', onClick: () => invoke('instances:install', inst.id).catch((err) => toast(errorMessage(err), 'error')) },
-            '-',
-            { label: t('instances.delete'), icon: 'trash', danger: true, onClick: () => removeInstance(inst) },
-          ]);
-        },
-      })
-    );
+          { class: 'inst-row-actions' },
+          h('button', { class: 'btn sm ghost icon-only', title: running ? t('home.stop') : t('home.play'), html: icon(running ? 'stop' : 'play'), onclick: (e) => (e.stopPropagation(), launchInstance(inst.id)) }),
+          h('button', { class: 'btn sm ghost icon-only', title: t('instances.details'), html: icon('settings'), onclick: (e) => (e.stopPropagation(), navigate('instance', { id: inst.id })) }),
+          h('button', { class: 'btn sm ghost icon-only', html: icon('more'), onclick: (e) => (e.stopPropagation(), instMenu(inst, e.currentTarget)) })
+        )
+      );
+    }
     const task = store.taskFor(inst.id);
     if (task) {
       const bar = progressBar(task.progress);
@@ -95,11 +91,8 @@ export function renderInstances(el, params = {}) {
       c.dataset.id = inst.id;
       grid.append(c);
     }
-    if (!query) {
-      grid.append(h('div', { class: 'new-card', onclick: () => openCreateInstance() }, html(icon('plus')), t('instances.new')));
-    } else if (!list.length) {
-      grid.append(emptyState('search', t('instances.noMatch')));
-    }
+    if (!store.instances.length) grid.append(emptyState('cube', t('home.noInstanceTitle'), t('home.noInstanceDesc'), h('button', { class: 'btn primary', onclick: () => openCreateInstance() }, t('instances.new'))));
+    else if (!list.length) grid.append(emptyState('search', t('instances.noMatch')));
   }
 
   renderGrid();
@@ -118,7 +111,7 @@ export function renderInstances(el, params = {}) {
   return () => offs.forEach((f) => f());
 }
 
-async function removeInstance(inst) {
+export async function removeInstance(inst) {
   const ok = await confirmDialog({
     title: t('instances.deleteTitle'),
     message: t('instances.deleteMsg', { name: inst.name }),
@@ -128,16 +121,18 @@ async function removeInstance(inst) {
   if (!ok) return;
   await invoke('instances:remove', inst.id);
   toast(t('instances.deleted'), 'success');
+  return true;
 }
 
 /* ------------------------------------------------------------------ */
 /* Create instance                                                      */
 /* ------------------------------------------------------------------ */
-export async function openCreateInstance() {
-  const state = { filter: 'release', search: '', version: null, loader: 'vanilla', loaderVersion: null, icon: 'grass', name: '', nameTouched: false };
+export async function openCreateInstance(opts = {}) {
+  const state = { filter: 'release', search: '', version: opts.version || null, loader: 'vanilla', loaderVersion: null, icon: 'grass', name: opts.version || '', nameTouched: false };
+  if (opts.filter) state.filter = opts.filter;
   let manifest = null;
 
-  const nameInput = h('input', { class: 'input', placeholder: t('instances.namePlaceholder') });
+  const nameInput = h('input', { class: 'input', placeholder: t('instances.namePlaceholder'), value: state.name });
   nameInput.addEventListener('input', () => {
     state.name = nameInput.value;
     state.nameTouched = true;

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 /**
- * Packs every folder in examples/plugins into an .ocplugin archive and
+ * Packs every folder in builtin-plugins/ and examples/plugins/ into an .ocplugin archive and
  * regenerates plugin-source/index.json (a ready-to-host plugin source).
  *
  *   node scripts/build-plugins.js
@@ -12,7 +12,7 @@ const crypto = require('crypto');
 const AdmZip = require('adm-zip');
 
 const ROOT = path.join(__dirname, '..');
-const SRC = path.join(ROOT, 'examples', 'plugins');
+const SRCS = [path.join(ROOT, 'builtin-plugins'), path.join(ROOT, 'examples', 'plugins')];
 const OUT = path.join(ROOT, 'plugin-source');
 const OUT_PLUGINS = path.join(OUT, 'plugins');
 const FIXED_TIME = new Date('2026-01-01T00:00:00Z');
@@ -37,8 +37,8 @@ const index = {
   plugins: [],
 };
 
-for (const name of fs.readdirSync(SRC).sort()) {
-  const dir = path.join(SRC, name);
+const dirs = SRCS.flatMap((src) => fs.readdirSync(src).map((name) => path.join(src, name))).sort((a, b) => path.basename(a).localeCompare(path.basename(b)));
+for (const dir of dirs) {
   if (!fs.statSync(dir).isDirectory()) continue;
   const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'plugin.json'), 'utf8'));
   const zip = new AdmZip();
