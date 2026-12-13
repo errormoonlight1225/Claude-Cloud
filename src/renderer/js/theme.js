@@ -10,7 +10,7 @@ export const ACCENTS = ['#1370f3', '#5c6bc0', '#7aa2f7', '#f472b6', '#16a34a', '
  *   top      accent title bar with a few tabs (PCL CE)
  *   side     app bar + navigation drawer (HMCL)
  *   toolbar  desktop toolbar, instance grid, status bar (Prism Launcher)
- *   rail     slim icon rail over full-window artwork (BakaXL)
+ *   rail     no persistent navigation: Metro start screen tiles (BakaXL)
  * preview: [left, top, width, height, colour] rectangles in % for the picker.
  */
 export const LAYOUTS = new Map([
@@ -46,9 +46,9 @@ export const LAYOUTS = new Map([
       chrome: 'qt',
       name: 'Prism 风格',
       nameEn: 'Prism style',
-      desc: '工具栏、实例图标网格、右侧操作栏',
-      descEn: 'Toolbar, instance grid, action panel',
-      preview: [[0, 0, 100, 12, '#3a3f4b'], [0, 12, 76, 80, '#272b33'], [6, 20, 12, 14, '#5a6070'], [22, 20, 12, 14, '#5a6070'], [38, 20, 12, 14, '#5a6070'], [76, 12, 24, 80, '#30343d'], [0, 92, 100, 8, '#3a3f4b']],
+      desc: 'Qt 桌面窗口：工具栏、分组实例视图、右侧实例工具栏、状态栏',
+      descEn: 'Qt desktop window: tool bar, grouped instances, instance tool bar, status bar',
+      preview: [[0, 0, 100, 8, '#2a2e32'], [0, 8, 100, 10, '#31363b'], [0, 18, 78, 70, '#232629'], [5, 25, 9, 12, '#6b7178'], [18, 25, 9, 12, '#6b7178'], [31, 25, 9, 12, '#2a82da'], [78, 18, 22, 70, '#31363b'], [82, 24, 14, 12, '#6b7178'], [0, 88, 100, 12, '#31363b']],
     },
   ],
   [
@@ -56,11 +56,12 @@ export const LAYOUTS = new Map([
     {
       id: 'bakaxl',
       nav: 'rail',
+      chrome: 'metro',
       name: 'BakaXL 风格',
       nameEn: 'BakaXL style',
-      desc: '全屏背景，图标导航栏，毛玻璃面板',
-      descEn: 'Full artwork, icon rail, frosted panels',
-      preview: [[0, 0, 100, 100, '#5d8fbf'], [0, 60, 100, 40, '#4f7d3c'], [0, 0, 10, 100, 'rgba(0,0,0,.35)'], [62, 70, 34, 22, 'rgba(255,255,255,.55)']],
+      desc: 'Metro 磁贴开始屏幕，随页面平移的全屏背景',
+      descEn: 'Metro tile start screen, panning full-window wallpaper',
+      preview: [[0, 0, 100, 100, '#3b6ea5'], [0, 0, 100, 8, 'rgba(0,0,0,.3)'], [8, 28, 26, 22, '#1ba1e2'], [36, 28, 12, 22, '#2b5797'], [8, 53, 12, 22, '#00a300'], [22, 53, 26, 22, '#00aba9'], [56, 28, 12, 22, '#e3a21a'], [70, 28, 12, 22, '#9f00a7'], [56, 53, 12, 22, '#da532c'], [70, 53, 12, 22, '#7e3878']],
     },
   ],
 ]);
@@ -73,7 +74,7 @@ export const THEMES = new Map([
   ['pcl', { id: 'pcl', name: 'PCL CE', layout: 'pcl', mode: 'light', accent: '#1370f3' }],
   ['hmcl', { id: 'hmcl', name: 'HMCL', layout: 'hmcl', mode: 'light', accent: '#5c6bc0' }],
   ['prism', { id: 'prism', name: 'Prism', layout: 'prism', mode: 'dark', accent: '#7aa2f7' }],
-  ['bakaxl', { id: 'bakaxl', name: 'BakaXL', layout: 'bakaxl', mode: 'dark', accent: '#f472b6', background: { type: 'scene' } }],
+  ['bakaxl', { id: 'bakaxl', name: 'BakaXL', layout: 'bakaxl', mode: 'dark', accent: '#1ba1e2', background: { type: 'scene' } }],
 ]);
 
 const layoutStyles = new Map();
@@ -134,7 +135,7 @@ export function applyUi(ui = {}) {
   const wc = document.getElementById('window-controls');
   if (wc) {
     // Desktop-style layouts (Prism) get a window title bar of their own.
-    const target = layout.chrome === 'qt' ? document.getElementById('wintitle') : ['top', 'toolbar'].includes(layout.nav) ? document.querySelector('.sidebar') : document.getElementById('titlebar');
+    const target = layout.chrome ? document.getElementById('wintitle') : ['top', 'toolbar'].includes(layout.nav) ? document.querySelector('.sidebar') : document.getElementById('titlebar');
     if (target && wc.parentElement !== target) target.append(wc);
   }
 

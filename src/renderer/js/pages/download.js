@@ -96,7 +96,13 @@ function renderGameVersions(root) {
   );
   const latest = h('div', { class: 'card dl-latest' });
   const list = h('div', { class: 'card dl-versions' }, h('div', { class: 'empty' }, h('div', { class: 'spinner', style: { margin: '0 auto' } })));
-  root.append(latest, h('div', { class: 'toolbar' }, filters, h('div', { class: 'input-icon grow', style: { minWidth: '200px' } }, html(icon('search')), search)), list);
+  // PCL lists the versions as collapsible cards per type ("正式版 (n)").
+  const folding = document.documentElement.dataset.layout === 'pcl';
+  const open = new Set();
+  const searchBox = h('div', { class: 'input-icon grow', style: { minWidth: '200px' } }, html(icon('search')), search);
+  if (folding) root.append(latest, h('div', { class: 'toolbar' }, searchBox), list);
+  else root.append(latest, h('div', { class: 'toolbar' }, filters, searchBox), list);
+  if (folding) list.className = 'dl-folds';
 
   const row = (v, tag) =>
     h(
@@ -116,8 +122,47 @@ function renderGameVersions(root) {
     if (snap && snap !== rel) latest.append(row(snap, t('instances.snapshot')));
   }
 
+  function drawFolds() {
+    list.innerHTML = '';
+    const kinds = [
+      ['release', t('instances.release'), (v) => v.type === 'release'],
+      ['snapshot', t('instances.snapshot'), (v) => v.type === 'snapshot'],
+      ['old', t('instances.old'), (v) => v.type === 'old_beta' || v.type === 'old_alpha'],
+    ];
+    for (const [k, label, test] of kinds) {
+      let vs = manifest.versions.filter(test);
+      if (state.search) vs = vs.filter((v) => v.id.includes(state.search));
+      if (state.search && !vs.length) continue;
+      const isOpen = open.has(k) || (!!state.search && vs.length > 0);
+      const card = h('div', { class: `card dl-fold ${isOpen ? 'open' : ''}` });
+      card.append(
+        h(
+          'button',
+          {
+            class: 'dl-fold-head',
+            onclick: () => {
+              if (open.has(k)) open.delete(k);
+              else open.add(k);
+              drawFolds();
+            },
+          },
+          h('span', { class: 'grow' }, `${label} (${vs.length})`),
+          html(icon('chevronDown'))
+        )
+      );
+      if (isOpen) {
+        const body = h('div', { class: 'dl-fold-body' });
+        for (const v of vs.slice(0, 300)) body.append(row(v));
+        card.append(body);
+      }
+      list.append(card);
+    }
+    if (!list.children.length) list.append(h('div', { class: 'card empty small' }, t('instances.noVersions')));
+  }
+
   function drawList() {
     if (!manifest) return;
+    if (folding) return drawFolds();
     list.innerHTML = '';
     let vs = manifest.versions;
     if (state.filter === 'release') vs = vs.filter((v) => v.type === 'release');

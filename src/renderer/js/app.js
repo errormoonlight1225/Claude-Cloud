@@ -3,7 +3,7 @@ import { h, html, esc } from './dom.js';
 import { icon } from './icons.js';
 import { t, setLanguage } from './i18n.js';
 import { store, invoke, onEvent, initStoreEvents } from './store.js';
-import { registerPage, navigate, renderNav, rerender, setInstanceEntry } from './router.js';
+import { registerPage, navigate, renderNav, rerender, setInstanceEntry, goBack } from './router.js';
 import { blockSvg } from './blocks.js';
 import { loaderName } from './actions.js';
 import { toast, progressBar, setProgress } from './ui.js';
@@ -12,6 +12,7 @@ import { avatar } from './skin.js';
 import { loadPlugins } from './plugin-host.js';
 import { renderHome } from './pages/home.js';
 import { installPrismLayout, prismAccountMenu } from './layouts/prism.js';
+import { installBakaLayout } from './layouts/bakaxl.js';
 
 // Pages other than home are loaded on first visit to keep start-up fast.
 const lazy = (path, fn) => (el, params) => {
@@ -47,6 +48,15 @@ function windowControls() {
     btn('minus', '', () => invoke('window:minimize')),
     btn('square', '', () => invoke('window:maximize')),
     btn('x', 'close', () => invoke('window:close'))
+  );
+}
+
+/** Back / close-page buttons in the title bar (shown by HMCL on sub pages). */
+function titleNav() {
+  const host = document.getElementById('tb-nav');
+  host.append(
+    h('button', { title: t('common.back'), html: icon('arrowLeft'), onclick: () => goBack() }),
+    h('button', { title: t('common.close'), html: icon('x'), onclick: () => navigate('home') })
   );
 }
 
@@ -103,6 +113,7 @@ async function main() {
   store.info = await invoke('app:info');
   document.getElementById('wintitle-text').textContent = `Open Craft Launcher ${store.info.version}`;
   installPrismLayout();
+  installBakaLayout();
   await store.refreshConfig();
   setLanguage(store.config.language, store.info.locale);
   applyTheme(store.config.theme);
@@ -123,6 +134,7 @@ async function main() {
   registerPage({ id: 'optimize', title: () => t('nav.optimize'), icon: 'zap', group: 'more', order: 30, render: renderOptimize });
   registerPage({ id: 'logs', title: () => t('nav.logs'), icon: 'terminal', group: 'more', order: 40, render: renderLogs, badge: runBadge });
 
+  titleNav();
   renderAccountChip();
   renderTasks();
   store.on('accounts', renderAccountChip);

@@ -3,13 +3,13 @@
 //   pcl     launch column on the left, content on the right
 //   hmcl    artwork with a launch button in the bottom-right corner
 //   prism   instance icon grid, action panel on the right, status bar
-//   bakaxl  full artwork, greeting, frosted launch card
+//   bakaxl  Metro start screen: tiles for every page, live launch / tip tiles
 import { h, html, esc, timeAgo, formatDuration } from '../dom.js';
 import { icon } from '../icons.js';
 import { blockSvg } from '../blocks.js';
 import { t } from '../i18n.js';
 import { store, invoke } from '../store.js';
-import { navigate } from '../router.js';
+import { navigate, listPages } from '../router.js';
 import { progressBar, setProgress, menu, emptyState, confirmDialog, promptDialog, toast, errorMessage } from '../ui.js';
 import { launchInstance, loaderName } from '../actions.js';
 import { openCreateInstance, openEditInstance } from './instances.js';
@@ -101,10 +101,33 @@ function pclHome(el) {
     const inst = store.selectedInstance();
     const img = h('img', { class: 'avatar-lg', title: t('nav.accounts'), onclick: () => navigate('accounts') });
     img.src = avatar(acc, img);
+    // 正版 / 离线 (/ 外置) switch, then the accounts of that kind
+    const kindOf = (a) => (!a ? null : a.type === 'offline' ? 'offline' : a.type === 'microsoft' ? 'ms' : 'ext');
+    const cur = kindOf(acc);
+    const kinds = [
+      ['ms', 'shield', t('pcl.online')],
+      ['offline', 'link', t('pcl.offline')],
+    ];
+    if (store.accounts.some((a) => kindOf(a) === 'ext')) kinds.push(['ext', 'globe', t('pcl.external')]);
+    const useKind = (k) => {
+      const first = store.accounts.find((a) => kindOf(a) === k);
+      if (first) invoke('accounts:select', first.id).catch((err) => toast(errorMessage(err), 'error'));
+      else navigate('accounts');
+    };
+    const pills = h('div', { class: 'pcl-pills' });
+    for (const [k, ic, label] of kinds) pills.append(h('button', { class: `pcl-pill ${cur === k ? 'active' : ''}`, onclick: () => useKind(k) }, html(icon(ic)), label));
+    const same = store.accounts.filter((a) => kindOf(a) === cur);
+    let picker;
+    if (same.length > 1) {
+      picker = h('select', { class: 'select pcl-acc', onchange: (e) => invoke('accounts:select', e.target.value) });
+      for (const a of same) picker.append(h('option', { value: a.id, selected: a.id === store.selectedAccount }, a.name));
+    } else picker = h('div', { class: 'who' }, acc ? acc.name : t('common.noAccount'));
     side.append(
+      pills,
+      h('div', { class: 'spacer' }),
       img,
-      h('div', { class: 'who' }, acc ? acc.name : t('common.noAccount')),
-      h('div', { class: 'who-sub', onclick: () => navigate('accounts') }, accountLine(acc)),
+      picker,
+      h('div', { class: 'who-sub', onclick: () => navigate('accounts') }, acc ? accountLine(acc) : t('common.clickToAdd')),
       h('div', { class: 'spacer' })
     );
     const running = inst && store.running.has(inst.id);
@@ -416,44 +439,103 @@ function prismHome(el) {
 /* BakaXL                                                               */
 /* ------------------------------------------------------------------ */
 function bakaHome(el) {
-  const root = h('div', { class: 'baka-home' });
+  // Metro start screen: a "开始" heading, the user tile in the corner and
+  // groups of flat tiles. Every page (plugin pages too) gets a tile.
+  const root = h('div', { class: 'metro-start' });
   el.append(root);
   let prog = null;
-  const tip = randomTip();
-  function greeting() {
-    const hr = new Date().getHours();
-    return t(hr < 6 ? 'home.greetNight' : hr < 11 ? 'home.greetMorning' : hr < 14 ? 'home.greetNoon' : hr < 18 ? 'home.greetAfternoon' : 'home.greetEvening');
-  }
+  let tipTimer = null;
+  const COLORS = ['#2d89ef', '#00a300', '#e3a21a', '#9f00a7', '#00aba9', '#da532c', '#7e3878', '#2b5797', '#1e7145', '#b91d47'];
+  let n = 0;
+  const tile = (size, color, ic, label, onClick, extra = {}) =>
+    h(
+      'button',
+      { class: `metro-tile ${size} ${extra.cls || ''}`, style: { background: color, '--i': String(n++) }, onclick: onClick, disabled: !!extra.disabled, title: label },
+      extra.body || html(ic.trim().startsWith('<svg') ? ic : icon(ic)),
+      h('span', { class: 'metro-label ellipsis' }, label),
+      extra.badge ? h('span', { class: 'metro-badge' }, extra.badge) : null
+    );
+
   function draw() {
     if (prog) prog.off();
+    clearInterval(tipTimer);
+    n = 0;
     root.innerHTML = '';
     const acc = store.currentAccount();
     const inst = store.selectedInstance();
     const running = inst && store.running.has(inst.id);
+    const img = h('img', { class: 'metro-avatar' });
+    img.src = avatar(acc, img);
+
+    const userTile = h(
+      'button',
+      { class: 'metro-user', onclick: () => navigate('accounts') },
+      h('div', { class: 'metro-user-meta' }, h('div', { class: 'nm' }, acc ? acc.name : t('common.noAccount')), h('div', { class: 'sub' }, accountLine(acc))),
+      img
+    );
+
+    // live tile: launch
+    const launchBody = h(
+      'div',
+      { class: 'metro-live' },
+      inst ? html(blockSvg(inst.icon)) : html(icon('plus')),
+      h('div', { class: 'metro-live-text' }, h('div', { class: 'nm ellipsis' }, inst ? inst.name : t('home.createFirst')), h('div', { class: 'sub ellipsis' }, inst ? versionText(inst) : ''))
+    );
+    const launch = tile('wide', running ? '#b91d47' : 'var(--accent)', 'play', launchLabel(inst), () => launchOrCreate(inst), {
+      body: launchBody,
+      disabled: !!(inst && store.taskFor(inst.id)),
+      cls: 'launch',
+    });
+    const pick = tile('medium', COLORS[7], 'layers', t('home.versionSelect'), (e) => pickInstance(e.currentTarget, inst ? [{ label: t('home.versionSettings'), icon: 'settings', onClick: () => navigate('instance', { id: inst.id }) }] : []));
+
+    // live tile: tips, flipping like a Windows 8 live tile
+    const tipFace = () => h('div', { class: 'metro-tip-face' }, randomTip());
+    const tipBox = h('div', { class: 'metro-tip' }, tipFace());
+    const tipTile = tile('wide', COLORS[4], 'lightbulb', t('prism.didYouKnow'), () => flip(), { body: tipBox, cls: 'tip' });
+    function flip() {
+      const old = tipBox.firstChild;
+      const next = tipFace();
+      next.classList.add('enter');
+      tipBox.append(next);
+      old.classList.add('leave');
+      setTimeout(() => old.remove(), 500);
+    }
+    tipTimer = setInterval(flip, 8000);
+
+    const page = (id) => listPages().find((p) => p.id === id);
+    const game = [launch, pick];
+    if (page('instances')) game.push(tile('medium', COLORS[0], 'cube', page('instances').title, () => navigate('instances')));
+    if (page('download')) game.push(tile('medium', COLORS[1], 'download', page('download').title, () => navigate('download')));
+    game.push(tipTile);
+
+    const skip = new Set(['home', 'instances', 'instance', 'download']);
+    const tools = [];
+    let c = 2;
+    for (const p of listPages()) {
+      if (p.group === 'hidden' || skip.has(p.id)) continue;
+      tools.push(tile('medium', COLORS[c++ % COLORS.length], p.icon, p.title, () => navigate(p.id), { badge: p.badge }));
+    }
+    const dont = dontClickButton(`metro-tile small dont`);
+    dont.style.setProperty('--i', String(n++));
+    tools.push(dont);
+
     root.append(
-      h('div', { class: 'baka-greet' }, h('div', { class: 't1' }, `${greeting()}${acc ? '，' + acc.name : ''}`), h('div', { class: 't2' }, tip)),
+      h('div', { class: 'metro-top' }, h('h1', { class: 'metro-hello' }, t('metro.start')), userTile),
       h(
         'div',
-        { class: 'baka-launch' },
-        inst
-          ? h(
-              'div',
-              { class: 'baka-inst', onclick: (e) => pickInstance(e.currentTarget) },
-              html(blockSvg(inst.icon)),
-              h('div', { class: 'grow' }, h('div', { class: 'nm ellipsis' }, inst.name), h('div', { class: 'sub ellipsis' }, versionText(inst))),
-              html(icon('more'))
-            )
-          : null,
-        h('button', { class: `baka-go ${running ? 'running' : ''}`, disabled: !!(inst && store.taskFor(inst.id)), onclick: () => launchOrCreate(inst) }, launchLabel(inst))
+        { class: 'metro-groups' },
+        h('section', { class: 'metro-group' }, h('h2', {}, t('metro.groupGame')), h('div', { class: 'metro-grid' }, ...game)),
+        h('section', { class: 'metro-group' }, h('h2', {}, t('metro.groupTools')), h('div', { class: 'metro-grid' }, ...tools))
       )
     );
     prog = taskProgress(inst, draw);
-    if (prog) root.querySelector('.baka-launch').append(prog.bar, prog.stage);
+    if (prog) launch.append(h('div', { class: 'metro-progress' }, prog.bar));
   }
   draw();
   const off = bindRefresh(draw);
   return () => {
     off();
+    clearInterval(tipTimer);
     if (prog) prog.off();
   };
 }

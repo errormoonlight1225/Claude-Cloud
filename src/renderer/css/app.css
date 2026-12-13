@@ -3323,3 +3323,41 @@ svg.icon {
   width: 16px;
   height: 16px;
 }
+
+/* Collapsible version groups (PCL download page) */
+.dl-folds {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.page .card.dl-fold {
+  padding: 0;
+}
+.dl-fold-head {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 52px;
+  padding: 0 20px 0 22px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+.dl-fold-head svg.icon {
+  width: 18px;
+  height: 18px;
+  color: var(--text-2);
+  transition: transform 0.2s var(--ease);
+}
+.dl-fold.open .dl-fold-head svg.icon {
+  transform: rotate(180deg);
+}
+.dl-fold-body {
+  padding: 0 14px 12px;
+  max-height: 520px;
+  overflow-y: auto;
+}

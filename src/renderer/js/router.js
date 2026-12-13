@@ -39,6 +39,24 @@ export function setLayoutNav(layoutId, fn) {
 
 /** Layouts with desktop-dialog page chrome (Prism): pages get a header and a Close button. */
 const dialogChrome = () => document.documentElement.dataset.chrome === 'qt';
+/** Metro layouts (BakaXL): pages get a round back button and a large title. */
+const metroChrome = () => document.documentElement.dataset.chrome === 'metro';
+
+// Pages visited before the current one, for back buttons.
+const history = [];
+let goingBack = false;
+
+/** Go to the previous page (or home). */
+export function goBack() {
+  let prev = history.pop();
+  while (prev && (!pages.has(prev.id) || (current && prev.id === current.id))) prev = history.pop();
+  goingBack = true;
+  try {
+    navigate(prev ? prev.id : 'home', prev ? prev.params : {});
+  } finally {
+    goingBack = false;
+  }
+}
 
 /**
  * @param {{id, title: string|()=>string, icon?: string, render(el, params)=>(void|fn),
@@ -196,8 +214,18 @@ function dialogFoot() {
   );
 }
 
+function metroHead(page) {
+  const back = h('button', { class: 'metro-back', title: t('common.back'), onclick: () => goBack(), html: icon('chevronLeft') });
+  return h('div', { class: 'metro-head' }, back, h('h1', { class: 'metro-title' }, titleOf(page)));
+}
+
 export function navigate(id, params = {}) {
   const page = pages.get(id) || pages.get('home');
+  if (!goingBack && current && current.id !== page.id) {
+    if (page.id === 'home') history.length = 0;
+    else history.push({ id: current.id, params: currentParams });
+    if (history.length > 30) history.shift();
+  }
   if (cleanup) {
     try {
       cleanup();
@@ -234,6 +262,9 @@ export function navigate(id, params = {}) {
   }
   host.classList.toggle('dialog', dialogChrome() && page.id !== 'home');
   if (dialogChrome() && page.id !== 'home') host.append(dialogFoot());
+  host.classList.toggle('metro', metroChrome() && page.id !== 'home');
+  if (metroChrome() && page.id !== 'home') host.prepend(metroHead(page));
+  document.documentElement.classList.toggle('on-home', page.id === 'home');
 
   try {
     const r = page.render(el, params);
@@ -276,5 +307,8 @@ export function setActions(...nodes) {
 }
 
 export function listPages() {
-  return [...pages.values()].map((p) => ({ id: p.id, title: titleOf(p), group: p.group }));
+  const rank = { main: 0, game: 1, more: 2, hidden: 3 };
+  return [...pages.values()]
+    .sort((a, b) => (rank[a.group] ?? 2) - (rank[b.group] ?? 2) || a.order - b.order)
+    .map((p) => ({ id: p.id, title: titleOf(p), group: p.group, icon: iconOf(p), badge: p.badge ? p.badge() : '' }));
 }
