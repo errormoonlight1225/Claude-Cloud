@@ -17,6 +17,7 @@ import { homeWidgets } from '../plugin-host.js';
 import { currentLayout } from '../theme.js';
 import { avatar } from '../skin.js';
 import { tipCard, dontClickButton, randomTip } from '../fun.js';
+import { openExportDialog, duplicateInstance } from '../instance-tools.js';
 
 const select = (id) => invoke('config:set', 'selectedInstance', id);
 const versionText = (i) => `${i.mcVersion}${loaderName(i.loader) ? ' · ' + loaderName(i.loader) : ''}`;
@@ -220,8 +221,9 @@ function prismHome(el) {
   const grid = h('div', { class: 'prism-grid' });
   const panel = h('aside', { class: 'prism-panel' });
   const status = h('div', { class: 'prism-status' });
+  const groupHead = h('div', { class: 'prism-group' });
   el.append(
-    h('div', { class: 'prism-home' }, h('div', { class: 'prism-body' }, h('div', { class: 'prism-grid-wrap' }, h('div', { class: 'prism-group' }, t('home.ungrouped')), grid), panel), status)
+    h('div', { class: 'prism-home' }, h('div', { class: 'prism-body' }, h('div', { class: 'prism-grid-wrap' }, groupHead, grid), panel), status)
   );
 
   function drawGrid() {
@@ -282,16 +284,26 @@ function prismHome(el) {
     }
     const running = store.running.has(i.id);
     panel.append(
-      h('div', { class: 'pi' }, html(blockSvg(i.icon)), h('div', { class: 'nm' }, i.name), h('div', { class: 'sub' }, versionText(i))),
-      b(running ? 'stop' : 'play', running ? t('home.stop') : t('home.play'), () => launchInstance(i.id), 'btn primary', !!store.taskFor(i.id)),
+      h(
+        'div',
+        { class: 'pi' },
+        html(blockSvg(i.icon)),
+        h('div', { class: 'nm' }, i.name),
+        h('div', { class: 'sub' }, versionText(i)),
+        h('div', { class: 'meta' }, i.lastPlayed ? `${timeAgo(i.lastPlayed, t)} · ${formatDuration(i.playTime || 0, t)}` : t('common.never'))
+      ),
+      b(running ? 'stop' : 'play', running ? t('home.stop') : t('home.play'), () => launchInstance(i.id), `btn primary ${running ? 'running' : ''}`, !!store.taskFor(i.id)),
       b('edit', t('instances.edit'), () => openEditInstance(i)),
       b('box', t('instance.mods'), () => navigate('instance', { id: i.id, tab: 'mods' })),
       b('globe', t('instance.saves'), () => navigate('instance', { id: i.id, tab: 'saves' })),
       b('refresh', t('instance.sync'), () => navigate('instance', { id: i.id, tab: 'sync' })),
+      h('hr'),
       b('folder', t('instances.openFolder'), () => invoke('instances:openFolder', i.id)),
+      b('upload', t('tools.exportTitle'), () => openExportDialog(i)),
+      b('copy', t('tools.duplicate'), () => duplicateInstance(i)),
       b('terminal', t('nav.logs'), () => navigate('logs', { instanceId: i.id })),
       h('hr'),
-      b('trash', t('instances.delete'), () => removeInst(i))
+      b('trash', t('instances.delete'), () => removeInst(i), 'btn danger')
     );
     prog = taskProgress(i, drawAll);
     if (prog) panel.append(prog.bar, prog.stage);
@@ -301,6 +313,8 @@ function prismHome(el) {
     const total = store.instances.reduce((a, i) => a + (i.playTime || 0), 0);
     const acc = store.currentAccount();
     status.innerHTML = '';
+    const nRun = store.running.size;
+    if (nRun) status.append(h('span', {}, h('span', { class: 'dot' }), t('home.runningCount', { n: nRun })));
     status.append(
       h('span', {}, t('home.instanceCount', { n: store.instances.length })),
       h('span', {}, t('home.totalPlay', { time: formatDuration(total, t) })),
@@ -310,6 +324,8 @@ function prismHome(el) {
   }
 
   const drawAll = () => {
+    groupHead.innerHTML = '';
+    groupHead.append(html(icon('chevronDown')), h('span', {}, t('home.ungrouped')), h('span', { class: 'count' }, `(${store.instances.length})`));
     drawGrid();
     drawPanel();
     drawStatus();
