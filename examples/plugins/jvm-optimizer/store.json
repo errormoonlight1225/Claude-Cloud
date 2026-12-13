@@ -1,0 +1,25 @@
+{
+  "subtitle": "减少卡顿的 JVM 参数",
+  "color": "#e0613a",
+  "featured": true,
+  "featureLabel": "游戏增强",
+  "featureTitle": "告别卡顿",
+  "longDescription": "启动游戏前自动加入调优过的垃圾回收参数，减少卡顿。\n\n在插件设置里可以选择 G1GC 或分代 ZGC 预设。ZGC 需要 Java 21 及以上，Java 版本不够时会自动改用 G1GC。已经手动写过的同名参数不会被覆盖。\n\n启动页会显示一张小卡片，告诉你已经优化了多少次启动。",
+  "changelog": [
+    {
+      "version": "1.1.0",
+      "date": "2026-12-01",
+      "notes": [
+        "新增分代 ZGC 预设（Java 21 及以上）",
+        "启动页卡片改为纯文字"
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-11-02",
+      "notes": [
+        "首个版本"
+      ]
+    }
+  ]
+}

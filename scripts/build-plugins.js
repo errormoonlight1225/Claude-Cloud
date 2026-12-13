@@ -29,20 +29,28 @@ function walk(dir, base = dir) {
 }
 
 fs.mkdirSync(OUT_PLUGINS, { recursive: true });
-for (const f of fs.readdirSync(OUT_PLUGINS)) if (f.endsWith('.ocplugin')) fs.rmSync(path.join(OUT_PLUGINS, f));
+
 
 const index = {
   name: 'Open Craft 示例源',
   description: 'Official example plugins for Open Craft Launcher',
+  icon: 'plugins/source.svg',
+  featured: [],
   plugins: [],
 };
+fs.copyFileSync(path.join(ROOT, 'src', 'renderer', 'assets', 'logo.svg'), path.join(OUT_PLUGINS, 'source.svg'));
 
 const dirs = SRCS.flatMap((src) => fs.readdirSync(src).map((name) => path.join(src, name))).sort((a, b) => path.basename(a).localeCompare(path.basename(b)));
 for (const dir of dirs) {
   if (!fs.statSync(dir).isDirectory()) continue;
   const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'plugin.json'), 'utf8'));
+  // store.json and store/ hold the store listing (subtitle, colour, long
+  // description, changelog, screenshots); they are not part of the package.
+  const storeFile = path.join(dir, 'store.json');
+  const listing = fs.existsSync(storeFile) ? JSON.parse(fs.readFileSync(storeFile, 'utf8')) : {};
   const zip = new AdmZip();
   for (const rel of walk(dir)) {
+    if (rel === 'store.json' || rel.startsWith('store/')) continue;
     zip.addFile(rel, fs.readFileSync(path.join(dir, rel)));
     zip.getEntry(rel).header.time = FIXED_TIME;
   }
@@ -50,6 +58,18 @@ for (const dir of dirs) {
   const buf = zip.toBuffer();
   fs.writeFileSync(path.join(OUT_PLUGINS, file), buf);
   if (manifest.icon) fs.copyFileSync(path.join(dir, manifest.icon), path.join(OUT_PLUGINS, `${manifest.id}${path.extname(manifest.icon)}`));
+  const shotDir = path.join(dir, 'store');
+  const screenshots = [];
+  if (fs.existsSync(shotDir)) {
+    fs.mkdirSync(path.join(OUT_PLUGINS, manifest.id), { recursive: true });
+    for (const f of fs.readdirSync(shotDir).sort()) {
+      if (!/\.(png|jpe?g|webp)$/i.test(f)) continue;
+      fs.copyFileSync(path.join(shotDir, f), path.join(OUT_PLUGINS, manifest.id, f));
+      screenshots.push(`plugins/${manifest.id}/${f}`);
+    }
+  }
+  const { featured, ...store } = listing;
+  if (featured) index.featured.push(manifest.id);
   index.plugins.push({
     id: manifest.id,
     name: manifest.name,
@@ -63,6 +83,9 @@ for (const dir of dirs) {
     download: `plugins/${file}`,
     sha256: crypto.createHash('sha256').update(buf).digest('hex'),
     size: buf.length,
+    ...store,
+    updated: (store.changelog && store.changelog[0] && store.changelog[0].date) || undefined,
+    screenshots,
   });
   console.log(`packed ${file} (${buf.length} bytes)`);
 }

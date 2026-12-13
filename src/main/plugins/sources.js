@@ -8,8 +8,14 @@
  *   "plugins": [
  *     { "id": "x", "name": "X", "version": "1.0.0", "description": "…",
  *       "author": "…", "download": "plugins/x-1.0.0.ocplugin",
- *       "sha256": "…", "icon": "…", "homepage": "…", "tags": ["ui"] }
- *   ]
+ *       "sha256": "…", "icon": "…", "homepage": "…", "tags": ["ui"],
+ *       // optional store listing
+ *       "subtitle": "…", "color": "#4b5bd8", "banner": "…", "screenshots": ["…"],
+ *       "longDescription": "…", "changelog": [{ "version", "date", "notes": [] }],
+ *       "featureLabel": "…", "featureTitle": "…", "updated": "2026-12-01" }
+ *   ],
+ *   "featured": ["x"],          // ids shown in the store's top carousel
+ *   "icon": "…"                 // source icon
  * }
  *
  * Relative `download` / `icon` URLs are resolved against the index URL.
@@ -66,8 +72,19 @@ class SourceManager {
         ...p,
         download: new URL(p.download, real).toString(),
         icon: p.icon ? this.iconUrl(new URL(p.icon, real).toString()) : null,
+        banner: p.banner ? this.iconUrl(new URL(p.banner, real).toString()) : null,
+        screenshots: (Array.isArray(p.screenshots) ? p.screenshots : [])
+          .slice(0, 8)
+          .map((u) => this.iconUrl(new URL(u, real).toString()))
+          .filter(Boolean),
       }));
-    const out = { name: data.name || url, description: data.description || '', plugins };
+    const out = {
+      name: data.name || url,
+      description: data.description || '',
+      icon: data.icon ? this.iconUrl(new URL(data.icon, real).toString()) : null,
+      featured: Array.isArray(data.featured) ? data.featured.map(String) : [],
+      plugins,
+    };
     this.cache.set(url, { at: Date.now(), data: out });
     return out;
   }
@@ -97,7 +114,7 @@ class SourceManager {
       this.list().map(async (s) => {
         try {
           const data = await this.fetchSource(s.url, force);
-          return { url: s.url, name: data.name || s.name, ok: true, count: data.plugins.length, plugins: data.plugins };
+          return { url: s.url, name: data.name || s.name, description: data.description, icon: data.icon, featured: data.featured, ok: true, count: data.plugins.length, plugins: data.plugins };
         } catch (err) {
           return { url: s.url, name: s.name, ok: false, error: err.message, count: 0, plugins: [] };
         }
@@ -114,8 +131,10 @@ class SourceManager {
         byId.set(p.id, { ...p, sourceUrl: src.url, sourceName: src.name, state, installedVersion: inst ? inst.version : null });
       }
     }
+    const featured = [...new Set(sources.flatMap((s) => s.featured || []))].filter((id) => byId.has(id));
     return {
-      sources: sources.map(({ plugins, ...rest }) => rest),
+      featured,
+      sources: sources.map(({ plugins, featured: _f, ...rest }) => rest),
       plugins: [...byId.values()].sort((a, b) => a.name.localeCompare(b.name)),
     };
   }

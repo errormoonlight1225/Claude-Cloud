@@ -1,0 +1,17 @@
+{
+  "subtitle": "粉色配色和飘落的花瓣",
+  "color": "#e0628f",
+  "featured": true,
+  "featureLabel": "主题",
+  "featureTitle": "让启动器换个心情",
+  "longDescription": "柔和的樱花粉配色，浅色和深色模式都有对应配色。侧边栏会有花瓣缓缓飘落。\n\n这是一个纯 CSS 主题插件，可以作为编写自己主题的参考。",
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-11-02",
+      "notes": [
+        "首个版本"
+      ]
+    }
+  ]
+}

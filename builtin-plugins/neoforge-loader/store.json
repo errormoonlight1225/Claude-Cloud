@@ -1,0 +1,14 @@
+{
+  "subtitle": "Forge 的社区分支",
+  "color": "#c0661f",
+  "longDescription": "为 1.20.1 及以上版本安装 NeoForge。启动器会自动下载官方安装器并完成安装。",
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-11-20",
+      "notes": [
+        "首个版本"
+      ]
+    }
+  ]
+}

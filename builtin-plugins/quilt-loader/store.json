@@ -1,0 +1,14 @@
+{
+  "subtitle": "兼容 Fabric 模组的加载器",
+  "color": "#5b2bc0",
+  "longDescription": "安装 Quilt Loader。Quilt 能加载绝大多数 Fabric 模组，并提供更多扩展能力。",
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-11-20",
+      "notes": [
+        "首个版本"
+      ]
+    }
+  ]
+}

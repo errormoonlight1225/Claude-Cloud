@@ -1,0 +1,17 @@
+{
+  "subtitle": "系统信息、磁盘占用和缓存清理",
+  "color": "#4b5bd8",
+  "featured": true,
+  "featureLabel": "工具",
+  "featureTitle": "启动器里的瑞士军刀",
+  "longDescription": "添加一个「工具箱」页面：\n\n• 查看系统、CPU 和内存信息\n• 统计启动器数据和各个实例的磁盘占用\n• 一键清理下载缓存\n• 在实例目录中直接运行命令\n\n这个插件演示了插件的完整系统权限。",
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-11-02",
+      "notes": [
+        "首个版本"
+      ]
+    }
+  ]
+}

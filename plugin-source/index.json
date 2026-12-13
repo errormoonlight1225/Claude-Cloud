@@ -1,7 +1,47 @@
 {
   "name": "Open Craft 示例源",
   "description": "Official example plugins for Open Craft Launcher",
+  "icon": "plugins/source.svg",
+  "featured": [
+    "jvm-optimizer",
+    "theme-sakura",
+    "toolbox"
+  ],
   "plugins": [
+    {
+      "id": "authlib-injector",
+      "name": "外置登录",
+      "version": "1.0.0",
+      "description": "通过 authlib-injector 使用第三方 Yggdrasil 认证服务器（如 LittleSkin、Blessing Skin 皮肤站）登录，启动时自动注入 authlib-injector。",
+      "author": "Open Craft Team",
+      "homepage": "https://github.com/yushijinhun/authlib-injector",
+      "tags": [
+        "account"
+      ],
+      "permissions": [
+        "network",
+        "fs"
+      ],
+      "icon": "plugins/authlib-injector.svg",
+      "download": "plugins/authlib-injector-1.0.0.ocplugin",
+      "sha256": "c73d5b7c5df73e033defebc52a81d31ee080586b0297dec5dcf7b60d2e25d06b",
+      "size": 3728,
+      "subtitle": "用皮肤站账号登录游戏",
+      "color": "#c07a2c",
+      "longDescription": "支持所有兼容 Yggdrasil 协议的第三方认证服务器，例如 LittleSkin 和自建的 Blessing Skin 皮肤站。\n\n添加账户时选择「外置登录」，填写服务器地址、账号和密码即可。账号下有多个角色时，可以按名称选择。启动游戏时会自动下载并注入 authlib-injector，令牌过期时自动刷新，皮肤和披风在游戏内正常显示。",
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-10",
+          "notes": [
+            "首个版本：外置登录、多角色选择、自动刷新令牌",
+            "启动时自动下载 authlib-injector，带 BMCLAPI 镜像"
+          ]
+        }
+      ],
+      "updated": "2026-12-10",
+      "screenshots": []
+    },
     {
       "id": "fabric-loader",
       "name": "Fabric Loader",
@@ -20,12 +60,61 @@
       "icon": "plugins/fabric-loader.svg",
       "download": "plugins/fabric-loader-1.0.0.ocplugin",
       "sha256": "acd3b2b4bcdb315ae9e4b890473b55ce4716e666f29a8eb661c52a27f54e80e9",
-      "size": 1293
+      "size": 1293,
+      "subtitle": "轻量、更新快的模组加载器",
+      "color": "#6b5f45",
+      "longDescription": "在新建实例时选择 Fabric，即可安装任意版本的 Fabric Loader。版本列表来自 Fabric 官方元数据，国内网络会自动使用镜像。",
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-11-20",
+          "notes": [
+            "首个版本"
+          ]
+        }
+      ],
+      "updated": "2026-11-20",
+      "screenshots": []
+    },
+    {
+      "id": "forge-loader",
+      "name": "Forge",
+      "version": "1.0.0",
+      "description": "为启动器添加 Minecraft Forge 支持：自动下载官方安装器并完成安装（1.7.10 – 最新版）。",
+      "author": "Open Craft Team",
+      "homepage": "https://minecraftforge.net/",
+      "tags": [
+        "loader",
+        "mods"
+      ],
+      "permissions": [
+        "network",
+        "fs",
+        "process"
+      ],
+      "icon": "plugins/forge-loader.svg",
+      "download": "plugins/forge-loader-1.0.0.ocplugin",
+      "sha256": "6059f7b9acd2221004358199bf69811d13b506fabde7106c3fc4d7df279de528",
+      "size": 1561,
+      "subtitle": "历史最悠久的模组加载器",
+      "color": "#8a5a2b",
+      "longDescription": "自动下载 Forge 官方安装器并在后台完成安装，支持 1.7.10 到最新版本。安装过程中的处理器会显示进度。",
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-11-20",
+          "notes": [
+            "首个版本：支持 1.7.10 至最新版"
+          ]
+        }
+      ],
+      "updated": "2026-11-20",
+      "screenshots": []
     },
     {
       "id": "jvm-optimizer",
       "name": "JVM 性能优化",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "description": "在游戏启动前自动注入经过调优的 G1GC / ZGC 参数，减少卡顿。演示了 launch:before 钩子、插件设置与首页小组件。",
       "author": "Open Craft Team",
       "homepage": "",
@@ -37,9 +126,71 @@
         "ui"
       ],
       "icon": "plugins/jvm-optimizer.svg",
-      "download": "plugins/jvm-optimizer-1.0.0.ocplugin",
-      "sha256": "43068e0aeec005a819607559be156008805711aa811bf0a70ae2311715ccd004",
-      "size": 2897
+      "download": "plugins/jvm-optimizer-1.1.0.ocplugin",
+      "sha256": "cf00d69bcdf2390157e6fb37ce959f495bbe17a22fc79b4a599659abfb51c4c4",
+      "size": 2989,
+      "subtitle": "减少卡顿的 JVM 参数",
+      "color": "#e0613a",
+      "featureLabel": "游戏增强",
+      "featureTitle": "告别卡顿",
+      "longDescription": "启动游戏前自动加入调优过的垃圾回收参数，减少卡顿。\n\n在插件设置里可以选择 G1GC 或分代 ZGC 预设。ZGC 需要 Java 21 及以上，Java 版本不够时会自动改用 G1GC。已经手动写过的同名参数不会被覆盖。\n\n启动页会显示一张小卡片，告诉你已经优化了多少次启动。",
+      "changelog": [
+        {
+          "version": "1.1.0",
+          "date": "2026-12-01",
+          "notes": [
+            "新增分代 ZGC 预设（Java 21 及以上）",
+            "启动页卡片改为纯文字"
+          ]
+        },
+        {
+          "version": "1.0.0",
+          "date": "2026-11-02",
+          "notes": [
+            "首个版本"
+          ]
+        }
+      ],
+      "updated": "2026-12-01",
+      "screenshots": [
+        "plugins/jvm-optimizer/1.jpg",
+        "plugins/jvm-optimizer/2.jpg"
+      ]
+    },
+    {
+      "id": "neoforge-loader",
+      "name": "NeoForge",
+      "version": "1.0.0",
+      "description": "为启动器添加 NeoForge 支持（1.20.1 及以上），自动下载官方安装器并完成安装。",
+      "author": "Open Craft Team",
+      "homepage": "https://neoforged.net/",
+      "tags": [
+        "loader",
+        "mods"
+      ],
+      "permissions": [
+        "network",
+        "fs",
+        "process"
+      ],
+      "icon": "plugins/neoforge-loader.svg",
+      "download": "plugins/neoforge-loader-1.0.0.ocplugin",
+      "sha256": "44cb41cf1bc9e630c51028152900f7bc5cadd414a1eaec555366aa05c22670aa",
+      "size": 1713,
+      "subtitle": "Forge 的社区分支",
+      "color": "#c0661f",
+      "longDescription": "为 1.20.1 及以上版本安装 NeoForge。启动器会自动下载官方安装器并完成安装。",
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-11-20",
+          "notes": [
+            "首个版本"
+          ]
+        }
+      ],
+      "updated": "2026-11-20",
+      "screenshots": []
     },
     {
       "id": "quilt-loader",
@@ -59,7 +210,21 @@
       "icon": "plugins/quilt-loader.svg",
       "download": "plugins/quilt-loader-1.0.0.ocplugin",
       "sha256": "ff0b60eb6eaf748c957d82b1d9a662eb04687e1486ba0a871e5e841f08e9d2d3",
-      "size": 1156
+      "size": 1156,
+      "subtitle": "兼容 Fabric 模组的加载器",
+      "color": "#5b2bc0",
+      "longDescription": "安装 Quilt Loader。Quilt 能加载绝大多数 Fabric 模组，并提供更多扩展能力。",
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-11-20",
+          "notes": [
+            "首个版本"
+          ]
+        }
+      ],
+      "updated": "2026-11-20",
+      "screenshots": []
     },
     {
       "id": "theme-sakura",
@@ -77,7 +242,26 @@
       "icon": "plugins/theme-sakura.svg",
       "download": "plugins/theme-sakura-1.0.0.ocplugin",
       "sha256": "c4922a604f51bc88e9ebcb0fe871aefadff08aefa572f9bee21d672306d3838a",
-      "size": 1447
+      "size": 1447,
+      "subtitle": "粉色配色和飘落的花瓣",
+      "color": "#e0628f",
+      "featureLabel": "主题",
+      "featureTitle": "让启动器换个心情",
+      "longDescription": "柔和的樱花粉配色，浅色和深色模式都有对应配色。侧边栏会有花瓣缓缓飘落。\n\n这是一个纯 CSS 主题插件，可以作为编写自己主题的参考。",
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-11-02",
+          "notes": [
+            "首个版本"
+          ]
+        }
+      ],
+      "updated": "2026-11-02",
+      "screenshots": [
+        "plugins/theme-sakura/1.jpg",
+        "plugins/theme-sakura/2.jpg"
+      ]
     },
     {
       "id": "toolbox",
@@ -98,7 +282,25 @@
       "icon": "plugins/toolbox.svg",
       "download": "plugins/toolbox-1.0.0.ocplugin",
       "sha256": "3376c689d63258d81597121c7e8780f2125979df78a9569702b2ba992e5b9e4c",
-      "size": 3735
+      "size": 3735,
+      "subtitle": "系统信息、磁盘占用和缓存清理",
+      "color": "#4b5bd8",
+      "featureLabel": "工具",
+      "featureTitle": "启动器里的瑞士军刀",
+      "longDescription": "添加一个「工具箱」页面：\n\n• 查看系统、CPU 和内存信息\n• 统计启动器数据和各个实例的磁盘占用\n• 一键清理下载缓存\n• 在实例目录中直接运行命令\n\n这个插件演示了插件的完整系统权限。",
+      "changelog": [
+        {
+          "version": "1.0.0",
+          "date": "2026-11-02",
+          "notes": [
+            "首个版本"
+          ]
+        }
+      ],
+      "updated": "2026-11-02",
+      "screenshots": [
+        "plugins/toolbox/1.jpg"
+      ]
     }
   ]
 }

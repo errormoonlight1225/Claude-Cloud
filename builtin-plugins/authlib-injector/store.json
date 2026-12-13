@@ -1,0 +1,15 @@
+{
+  "subtitle": "用皮肤站账号登录游戏",
+  "color": "#c07a2c",
+  "longDescription": "支持所有兼容 Yggdrasil 协议的第三方认证服务器，例如 LittleSkin 和自建的 Blessing Skin 皮肤站。\n\n添加账户时选择「外置登录」，填写服务器地址、账号和密码即可。账号下有多个角色时，可以按名称选择。启动游戏时会自动下载并注入 authlib-injector，令牌过期时自动刷新，皮肤和披风在游戏内正常显示。",
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-10",
+      "notes": [
+        "首个版本：外置登录、多角色选择、自动刷新令牌",
+        "启动时自动下载 authlib-injector，带 BMCLAPI 镜像"
+      ]
+    }
+  ]
+}

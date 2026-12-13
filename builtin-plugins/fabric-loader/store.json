@@ -1,0 +1,14 @@
+{
+  "subtitle": "轻量、更新快的模组加载器",
+  "color": "#6b5f45",
+  "longDescription": "在新建实例时选择 Fabric，即可安装任意版本的 Fabric Loader。版本列表来自 Fabric 官方元数据，国内网络会自动使用镜像。",
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-11-20",
+      "notes": [
+        "首个版本"
+      ]
+    }
+  ]
+}

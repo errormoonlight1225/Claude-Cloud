@@ -145,13 +145,14 @@
   --pcl-shadow: none;
 }
 .layout-pcl.light:not(.has-bg) .app {
-  background: radial-gradient(ellipse at 100% 0%, #f6faff 0, rgba(246, 250, 255, 0) 55%), linear-gradient(180deg, #e9f1fc 0%, #e1eaf7 100%);
+  background: radial-gradient(ellipse at 100% 0%, rgba(255, 255, 255, 0.75) 0, rgba(255, 255, 255, 0) 55%),
+    linear-gradient(180deg, rgba(var(--accent-rgb), 0.07) 0%, rgba(var(--accent-rgb), 0.13) 100%), #f6f8fb;
 }
 
 /* title bar */
 .layout-pcl .sidebar {
   height: 48px;
-  background: linear-gradient(90deg, var(--accent-dark) 0%, var(--accent) 50%, rgba(var(--accent-rgb), 0.85) 100%);
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.16) 0%, rgba(0, 0, 0, 0) 50%, rgba(255, 255, 255, 0.12) 100%), var(--accent);
   color: #fff;
   border-bottom: none;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);

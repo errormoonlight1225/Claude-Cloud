@@ -4,9 +4,13 @@ import { t } from '../i18n.js';
 import { store, invoke } from '../store.js';
 import { setActions } from '../router.js';
 import { toast, menu, confirmDialog, toggle, errorMessage, emptyState, promptDialog } from '../ui.js';
+import { renderStore, sourceIcon } from './plugin-store.js';
 
 let needsReload = false;
-const PERM_ICON = { fs: 'hardDrive', process: 'terminal', network: 'globe', ui: 'monitor', system: 'cpu', all: 'shield' };
+export const markNeedsReload = () => {
+  needsReload = true;
+};
+export const PERM_ICON = { fs: 'hardDrive', process: 'terminal', network: 'globe', ui: 'monitor', system: 'cpu', all: 'shield' };
 
 function pluginIcon(p) {
   const el = h('div', { class: 'plugin-icon' });
@@ -70,6 +74,7 @@ export async function installLocalFile(file) {
 
 export function renderPlugins(el, params = {}) {
   let tab = params.tab || 'installed';
+  let marketSource = params.source || null;
   const tabs = h('div', { class: 'tabs' });
   const body = h('div');
   el.append(tabs, body);
@@ -134,8 +139,17 @@ export function renderPlugins(el, params = {}) {
   const renderBody = () => {
     body.innerHTML = '';
     if (tab === 'installed') renderInstalled(body);
-    else if (tab === 'market') renderMarket(body);
-    else renderSources(body);
+    else if (tab === 'market') {
+      reloadBanner(body);
+      renderStore(body, { source: marketSource });
+      marketSource = null;
+    } else
+      renderSources(body, (url) => {
+        tab = 'market';
+        marketSource = url;
+        renderTabs();
+        renderBody();
+      });
   };
 
   renderTabs();
@@ -278,108 +292,8 @@ function installedCard(p) {
   return card;
 }
 
-/* ---------------- market ---------------- */
-async function renderMarket(body) {
-  let query = '';
-  let data = null;
-  const search = h('input', { class: 'input', placeholder: t('plugins.searchMarket') });
-  const refreshBtn = h('button', { class: 'btn', onclick: () => load(true) }, html(icon('refresh')), t('common.refresh'));
-  const status = h('span', { class: 'small faint' });
-  const list = h('div', { class: 'grid' });
-  search.addEventListener('input', () => {
-    query = search.value.toLowerCase();
-    draw();
-  });
-  body.append(h('div', { class: 'toolbar' }, h('div', { class: 'input-icon' }, html(icon('search')), search), refreshBtn, h('div', { class: 'grow' }), status), list);
-  reloadBanner(body);
-
-  function draw() {
-    list.innerHTML = '';
-    if (!data) return;
-    const failed = data.sources.filter((s) => !s.ok);
-    if (failed.length) {
-      list.append(
-        h('div', { class: 'banner warn' }, html(icon('wifiOff')), h('div', { class: 'grow small' }, t('plugins.sourcesFailed', { names: failed.map((s) => s.name).join(', ') })))
-      );
-    }
-    const items = data.plugins.filter(
-      (p) => !query || p.name.toLowerCase().includes(query) || (p.description || '').toLowerCase().includes(query) || (p.tags || []).some((tg) => tg.toLowerCase().includes(query))
-    );
-    if (!items.length) {
-      list.append(emptyState('store', t('plugins.marketEmpty'), t('plugins.marketEmptyDesc')));
-      return;
-    }
-    for (const p of items) list.append(marketCard(p, () => load(true)));
-  }
-
-  async function load(force) {
-    list.innerHTML = '';
-    list.append(h('div', { class: 'empty' }, h('div', { class: 'spinner', style: { margin: '0 auto' } })));
-    status.textContent = '';
-    try {
-      data = await invoke('sources:market', !!force);
-      status.textContent = t('plugins.marketStatus', { n: data.plugins.length, s: data.sources.filter((s) => s.ok).length });
-      draw();
-    } catch (err) {
-      list.innerHTML = '';
-      list.append(h('div', { class: 'plugin-error' }, errorMessage(err)));
-    }
-  }
-  load(false);
-}
-
-function marketCard(p, reload) {
-  const card = h('div', { class: 'card plugin-card' });
-  let btn;
-  if (p.state === 'installed') btn = h('button', { class: 'btn sm', disabled: true }, html(icon('check')), t('plugins.installedState'));
-  else
-    btn = h(
-      'button',
-      {
-        class: `btn sm ${p.state === 'update' ? '' : 'primary'}`,
-        onclick: async () => {
-          const ok = await confirmInstall({ ...p, installed: p.installedVersion }, true);
-          if (!ok) return;
-          btn.disabled = true;
-          btn.innerHTML = `<span class="spinner"></span>${esc(t('plugins.installing'))}`;
-          try {
-            const info = await invoke('sources:install', p);
-            if (info.hasRenderer) needsReload = true;
-            toast(t('plugins.installed', { name: info.name }), 'success');
-            store.emit('plugins');
-            reload();
-          } catch (err) {
-            toast(errorMessage(err), 'error');
-            btn.disabled = false;
-            btn.textContent = t('plugins.install');
-          }
-        },
-      },
-      html(icon(p.state === 'update' ? 'refresh' : 'download')),
-      p.state === 'update' ? t('plugins.updateTo', { v: p.version }) : t('plugins.install')
-    );
-  card.append(
-    pluginIcon(p),
-    h(
-      'div',
-      { class: 'grow' },
-      h('div', { class: 'plugin-title' }, h('span', { class: 'name' }, p.name), h('span', { class: 'ver' }, `v${p.version}`), (p.tags || []).length ? h('span', { class: 'ver' }, p.tags.slice(0, 3).join(' · ')) : null),
-      h('div', { class: 'plugin-desc' }, p.description || t('plugins.noDescription')),
-      h(
-        'div',
-        { class: 'plugin-meta' },
-        html(`<span>${icon('user')}${esc(p.author || t('plugins.unknownAuthor'))}</span>`),
-        html(`<span>${icon('link')}${esc(p.sourceName)}</span>`),
-        p.sha256 ? html(`<span>${icon('shield')}${esc(t('plugins.verified'))}</span>`) : null
-      )
-    ),
-    h('div', { class: 'plugin-actions' }, p.homepage ? h('button', { class: 'btn sm ghost icon-only', html: icon('external'), onclick: () => invoke('shell:openExternal', p.homepage) }) : null, btn)
-  );
-  return card;
-}
-
 /* ---------------- sources ---------------- */
-async function renderSources(body) {
+async function renderSources(body, openSource) {
   const listCard = h('div', { class: 'card', style: { padding: 0 } });
   body.append(
     h(
@@ -429,27 +343,29 @@ async function renderSources(body) {
       listCard.append(
         h(
           'div',
-          { class: 'source-item' },
-          h('span', { class: `source-dot ${s.ok ? '' : 'err'}` }),
+          { class: 'source-item', onclick: () => s.ok && openSource(s.url) },
+          sourceIcon(s),
           h(
             'div',
             { class: 'grow' },
-            h('div', { class: 'row' }, h('span', { style: { fontWeight: 700 } }, s.name), builtin ? html(`<span class="badge">${esc(t('plugins.builtin'))}</span>`) : null),
-            h('div', { class: 'small faint mono ellipsis', style: { marginTop: '3px' } }, s.url),
+            h('div', { class: 'row' }, h('span', { class: 'source-name' }, s.name), builtin ? html(`<span class="badge">${esc(t('plugins.builtin'))}</span>`) : null),
+            h('div', { class: 'small faint ellipsis', style: { marginTop: '2px' } }, s.url),
             !s.ok ? h('div', { class: 'small', style: { color: 'var(--danger)', marginTop: '4px' } }, s.error) : null
           ),
-          h('span', { class: 'badge' }, t('plugins.pluginCount', { n: s.count })),
+          h('span', { class: 'source-count' }, s.ok ? t('plugins.pluginCount', { n: s.count }) : ''),
           h('button', {
             class: 'btn sm ghost icon-only danger',
             html: icon('trash'),
             title: t('common.remove'),
-            onclick: async () => {
+            onclick: async (e) => {
+              e.stopPropagation();
               const ok = await confirmDialog({ title: t('plugins.removeSource'), message: t('plugins.removeSourceMsg', { name: s.name }), danger: true, okText: t('common.remove') });
               if (!ok) return;
               await invoke('sources:remove', s.url);
               draw();
             },
-          })
+          }),
+          s.ok ? html(`<span class="source-chevron">${icon('chevronRight')}</span>`) : null
         )
       );
     }
