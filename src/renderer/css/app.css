@@ -2203,6 +2203,12 @@ svg.icon {
   display: none;
 }
 
+/* Window title bar and page headers used by desktop-style layouts (Prism) */
+.wintitle,
+.sub-head {
+  display: none;
+}
+
 /* Vertical sub navigation, e.g. 更多 / 设置 / 下载 */
 .sub-frame {
   display: flex;

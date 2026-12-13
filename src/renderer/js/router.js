@@ -29,6 +29,16 @@ export function setInstanceEntry(fn) {
   instanceEntry = fn;
 }
 const listeners = new Set();
+const layoutNavs = new Map();
+
+/** Let a layout build its own navigation bar: fn(navEl, { active, current, pages, navigate }). */
+export function setLayoutNav(layoutId, fn) {
+  layoutNavs.set(layoutId, fn);
+  renderNav();
+}
+
+/** Layouts with desktop-dialog page chrome (Prism): pages get a header and a Close button. */
+const dialogChrome = () => document.documentElement.dataset.chrome === 'qt';
 
 /**
  * @param {{id, title: string|()=>string, icon?: string, render(el, params)=>(void|fn),
@@ -87,6 +97,16 @@ export function renderNav() {
   if (!nav) return;
   nav.innerHTML = '';
   const act = activeId();
+  const custom = layoutNavs.get(document.documentElement.dataset.layout);
+  if (custom) {
+    return custom(nav, {
+      active: act,
+      current: current ? current.id : null,
+      pages: (group) => sorted(group),
+      page: (id) => pages.get(id),
+      navButton,
+    });
+  }
   if (isTabMode()) {
     for (const p of sorted('main')) nav.append(navButton(p, act === p.id));
     const more = sorted('more');
@@ -146,8 +166,34 @@ export function sideTabs(items, active, onSelect, title) {
 /** A page with a vertical tab list on the left and content on the right. */
 export function subFrame(tabs) {
   const content = h('div', { class: 'sub-content' });
-  const frame = h('div', { class: 'sub-frame' }, tabs, content);
+  // Page header (title + icon of the active tab); only shown by layouts that want it.
+  const head = h('div', { class: 'sub-head' });
+  const frame = h('div', { class: 'sub-frame' }, tabs, head, content);
+  const update = () => {
+    const a = tabs.querySelector('.side-tab.active');
+    head.innerHTML = '';
+    if (!a) return;
+    const svg = a.querySelector('svg');
+    head.append(h('span', { class: 'sub-head-title' }, a.textContent));
+    if (svg) head.append(svg.cloneNode(true));
+  };
+  update();
+  new MutationObserver(update).observe(tabs, { subtree: true, attributes: true, attributeFilter: ['class'] });
   return { frame, content };
+}
+
+function dialogHead(page) {
+  const i = iconOf(page);
+  return h('div', { class: 'sub-head dlg-head' }, h('span', { class: 'sub-head-title' }, titleOf(page)), html(i.startsWith('<svg') ? i : icon(i)));
+}
+
+function dialogFoot() {
+  return h(
+    'div',
+    { class: 'dlg-foot' },
+    h('span', { class: 'grow' }),
+    h('button', { class: 'btn', onclick: () => navigate('home') }, t('common.close'))
+  );
 }
 
 export function navigate(id, params = {}) {
@@ -182,7 +228,12 @@ export function navigate(id, params = {}) {
     const { frame, content } = subFrame(sideTabs(items, page.id, (pid) => navigate(pid)));
     content.append(el);
     host.append(frame);
-  } else host.append(el);
+  } else {
+    if (dialogChrome() && page.id !== 'home' && !page.framed) host.append(dialogHead(page));
+    host.append(el);
+  }
+  host.classList.toggle('dialog', dialogChrome() && page.id !== 'home');
+  if (dialogChrome() && page.id !== 'home') host.append(dialogFoot());
 
   try {
     const r = page.render(el, params);

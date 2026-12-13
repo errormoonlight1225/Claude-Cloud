@@ -100,7 +100,7 @@ export function promptDialog({ title, label, placeholder, value = '', okText, hi
 
 /* ---------------- context menu ---------------- */
 let openMenu = null;
-export function menu(anchor, items) {
+export function menu(anchor, items, opts = {}) {
   if (openMenu) openMenu();
   const el = h('div', { class: 'menu' });
   for (const it of items) {
@@ -128,9 +128,10 @@ export function menu(anchor, items) {
   const r = anchor.getBoundingClientRect();
   const mw = el.offsetWidth;
   const mh = el.offsetHeight;
-  let left = r.right - mw;
+  let left = opts.align === 'left' ? r.left : r.right - mw;
   if (left < 8) left = r.left;
-  let top = r.bottom + 6;
+  if (left + mw > window.innerWidth - 8) left = window.innerWidth - 8 - mw;
+  let top = r.bottom + (opts.gap == null ? 6 : opts.gap);
   if (top + mh > window.innerHeight - 8) top = r.top - mh - 6;
   el.style.left = `${Math.max(8, left)}px`;
   el.style.top = `${Math.max(8, top)}px`;

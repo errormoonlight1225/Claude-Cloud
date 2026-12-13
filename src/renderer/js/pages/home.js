@@ -10,7 +10,7 @@ import { blockSvg } from '../blocks.js';
 import { t } from '../i18n.js';
 import { store, invoke } from '../store.js';
 import { navigate } from '../router.js';
-import { progressBar, setProgress, menu, emptyState, confirmDialog, toast, errorMessage } from '../ui.js';
+import { progressBar, setProgress, menu, emptyState, confirmDialog, promptDialog, toast, errorMessage } from '../ui.js';
 import { launchInstance, loaderName } from '../actions.js';
 import { openCreateInstance, openEditInstance } from './instances.js';
 import { homeWidgets } from '../plugin-host.js';
@@ -218,49 +218,124 @@ function hmclHome(el) {
 /* Prism                                                                */
 /* ------------------------------------------------------------------ */
 function prismHome(el) {
-  const grid = h('div', { class: 'prism-grid' });
-  const panel = h('aside', { class: 'prism-panel' });
-  const status = h('div', { class: 'prism-status' });
-  const groupHead = h('div', { class: 'prism-group' });
-  el.append(
-    h('div', { class: 'prism-home' }, h('div', { class: 'prism-body' }, h('div', { class: 'prism-grid-wrap' }, groupHead, grid), panel), status)
+  const view = h('div', { class: 'prism-view', tabindex: '0' });
+  const bar = h('aside', { class: 'prism-bar' });
+  const newsText = h('span', { class: 'news-text ellipsis' }, randomTip());
+  const news = h(
+    'div',
+    { class: 'prism-news' },
+    html(icon('lightbulb')),
+    h('span', { class: 'news-label' }, t('prism.didYouKnow')),
+    newsText,
+    h('button', { class: 'nav-item qt-tool', onclick: () => (newsText.textContent = randomTip(newsText.textContent)) }, t('prism.moreNews'))
   );
+  const status = h('div', { class: 'prism-status' });
+  el.append(h('div', { class: 'prism-home' }, h('div', { class: 'prism-body' }, view, bar), news, status));
 
-  function drawGrid() {
-    grid.innerHTML = '';
-    const cur = (store.selectedInstance() || {}).id;
+  const KEY = 'ocl:prism:collapsed';
+  let collapsed;
+  try {
+    collapsed = new Set(JSON.parse(localStorage.getItem(KEY) || '[]'));
+  } catch (_) {
+    collapsed = new Set();
+  }
+  const toggleGroup = (g) => {
+    if (collapsed.has(g)) collapsed.delete(g);
+    else collapsed.add(g);
+    try {
+      localStorage.setItem(KEY, JSON.stringify([...collapsed]));
+    } catch (_) {
+      /* ignore */
+    }
+    drawView();
+  };
+
+  function groups() {
+    const map = new Map();
     for (const i of store.instances) {
-      grid.append(
+      const g = String(i.group || '').trim();
+      if (!map.has(g)) map.set(g, []);
+      map.get(g).push(i);
+    }
+    return [...map.entries()].sort((x, y) => (x[0] === '' ? -1 : y[0] === '' ? 1 : x[0].localeCompare(y[0])));
+  }
+
+  function drawView() {
+    view.innerHTML = '';
+    const cur = (store.selectedInstance() || {}).id;
+    for (const [g, list] of groups()) {
+      const closed = collapsed.has(g);
+      view.append(
         h(
           'div',
-          {
-            class: `prism-tile ${i.id === cur ? 'selected' : ''} ${store.running.has(i.id) ? 'running' : ''}`,
-            title: `${i.name}\n${versionText(i)}`,
-            onclick: () => select(i.id),
-            ondblclick: () => launchInstance(i.id),
-            oncontextmenu: (e) => {
-              e.preventDefault();
-              select(i.id);
-              instanceMenu(e.currentTarget, i);
-            },
-          },
-          html(blockSvg(i.icon)),
-          h('div', { class: 'nm' }, i.name)
+          { class: `prism-group ${closed ? 'closed' : ''}`, onclick: () => toggleGroup(g) },
+          html(icon(closed ? 'chevronRight' : 'chevronDown')),
+          h('span', { class: 'name' }, g || t('home.ungrouped')),
+          h('span', { class: 'line' })
         )
       );
+      if (closed) continue;
+      const grid = h('div', { class: 'prism-grid' });
+      for (const i of list) {
+        grid.append(
+          h(
+            'div',
+            {
+              class: `prism-tile ${i.id === cur ? 'selected' : ''} ${store.running.has(i.id) ? 'running' : ''}`,
+              title: `${i.name}\n${versionText(i)}`,
+              onclick: () => select(i.id),
+              ondblclick: () => launchInstance(i.id),
+              oncontextmenu: (e) => {
+                e.preventDefault();
+                select(i.id);
+                instanceMenu(e.currentTarget, i);
+              },
+            },
+            h('div', { class: 'ic' }, html(blockSvg(i.icon))),
+            h('div', { class: 'nm' }, i.name)
+          )
+        );
+      }
+      view.append(grid);
     }
-    if (!store.instances.length) grid.append(h('div', { class: 'small faint', style: { gridColumn: '1/-1', padding: '20px 4px' } }, t('home.noInstanceDesc')));
+    if (!store.instances.length) view.append(h('div', { class: 'prism-empty' }, t('home.noInstanceDesc')));
   }
 
   function instanceMenu(anchor, i) {
-    menu(anchor, [
-      { label: store.running.has(i.id) ? t('home.stop') : t('home.play'), icon: store.running.has(i.id) ? 'stop' : 'play', onClick: () => launchInstance(i.id) },
-      { label: t('instances.edit'), icon: 'edit', onClick: () => openEditInstance(i) },
-      { label: t('instances.details'), icon: 'layers', onClick: () => navigate('instance', { id: i.id }) },
-      { label: t('instances.openFolder'), icon: 'folder', onClick: () => invoke('instances:openFolder', i.id) },
-      '-',
-      { label: t('instances.delete'), icon: 'trash', danger: true, onClick: () => removeInst(i) },
-    ]);
+    const running = store.running.has(i.id);
+    menu(
+      anchor,
+      [
+        { label: t('home.play'), icon: 'play', onClick: () => !running && launchInstance(i.id) },
+        ...(running ? [{ label: t('prism.kill'), icon: 'stop', onClick: () => launchInstance(i.id) }] : []),
+        '-',
+        { label: t('prism.edit'), icon: 'edit', onClick: () => navigate('instance', { id: i.id }) },
+        { label: t('prism.changeGroup'), icon: 'layers', onClick: () => changeGroup(i) },
+        { label: t('prism.folder'), icon: 'folder', onClick: () => invoke('instances:openFolder', i.id) },
+        { label: t('prism.export'), icon: 'upload', onClick: () => openExportDialog(i) },
+        { label: t('prism.copy'), icon: 'copy', onClick: () => duplicateInstance(i) },
+        '-',
+        { label: t('instances.delete'), icon: 'trash', danger: true, onClick: () => removeInst(i) },
+      ],
+      { align: 'left', gap: -anchor.offsetHeight / 2 }
+    );
+  }
+
+  async function changeGroup(i) {
+    const existing = [...new Set(store.instances.map((x) => String(x.group || '').trim()).filter(Boolean))];
+    const v = await promptDialog({
+      title: t('prism.changeGroupTitle'),
+      label: t('prism.groupName'),
+      value: i.group || '',
+      placeholder: t('home.ungrouped'),
+      hint: existing.length ? t('prism.groupHint', { list: existing.join('、') }) : t('prism.groupHintEmpty'),
+    });
+    if (v == null) return;
+    try {
+      await invoke('instances:update', i.id, { group: String(v).trim() });
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    }
   }
 
   async function removeInst(i) {
@@ -273,61 +348,60 @@ function prismHome(el) {
   }
 
   let prog = null;
-  function drawPanel() {
+  function drawBar() {
     if (prog) prog.off();
-    panel.innerHTML = '';
+    bar.innerHTML = '';
     const i = store.selectedInstance();
-    const b = (ic, label, fn, cls = 'btn', disabled = false) => h('button', { class: cls, disabled, onclick: fn }, html(icon(ic)), label);
+    const tb = (ic, label, fn, { disabled = false, cls = '' } = {}) =>
+      h('button', { class: `nav-item qt-tool ${cls}`, 'data-ic': ic, disabled, onclick: fn }, html(icon(ic)), h('span', { class: 'nav-label' }, label));
+    const line = () => h('div', { class: 'qt-hsep' });
     if (!i) {
-      panel.append(b('plus', t('home.newInstance'), () => openCreateInstance(), 'btn primary'));
+      bar.append(tb('plus', t('prism.addInstance'), () => openCreateInstance()));
       return;
     }
     const running = store.running.has(i.id);
-    panel.append(
-      h(
-        'div',
-        { class: 'pi' },
-        html(blockSvg(i.icon)),
-        h('div', { class: 'nm' }, i.name),
-        h('div', { class: 'sub' }, versionText(i)),
-        h('div', { class: 'meta' }, i.lastPlayed ? `${timeAgo(i.lastPlayed, t)} · ${formatDuration(i.playTime || 0, t)}` : t('common.never'))
-      ),
-      b(running ? 'stop' : 'play', running ? t('home.stop') : t('home.play'), () => launchInstance(i.id), `btn primary ${running ? 'running' : ''}`, !!store.taskFor(i.id)),
-      b('edit', t('instances.edit'), () => openEditInstance(i)),
-      b('box', t('instance.mods'), () => navigate('instance', { id: i.id, tab: 'mods' })),
-      b('globe', t('instance.saves'), () => navigate('instance', { id: i.id, tab: 'saves' })),
-      b('refresh', t('instance.sync'), () => navigate('instance', { id: i.id, tab: 'sync' })),
-      h('hr'),
-      b('folder', t('instances.openFolder'), () => invoke('instances:openFolder', i.id)),
-      b('upload', t('tools.exportTitle'), () => openExportDialog(i)),
-      b('copy', t('tools.duplicate'), () => duplicateInstance(i)),
-      b('terminal', t('nav.logs'), () => navigate('logs', { instanceId: i.id })),
-      h('hr'),
-      b('trash', t('instances.delete'), () => removeInst(i), 'btn danger')
+    const busy = !!store.taskFor(i.id);
+    bar.append(
+      h('button', { class: 'pb-icon', title: t('prism.changeIcon'), onclick: () => openEditInstance(i) }, html(blockSvg(i.icon))),
+      h('button', { class: 'pb-name', title: t('prism.rename'), onclick: () => openEditInstance(i) }, i.name),
+      tb('play', busy ? t('home.preparing') : t('home.play'), () => launchInstance(i.id), { disabled: running || busy, cls: 'launch' }),
+      tb('stop', t('prism.kill'), () => launchInstance(i.id), { disabled: !running }),
+      line(),
+      tb('edit', t('prism.edit'), () => navigate('instance', { id: i.id })),
+      tb('layers', t('prism.changeGroup'), () => changeGroup(i)),
+      line(),
+      tb('folder', t('prism.folder'), () => invoke('instances:openFolder', i.id)),
+      tb('upload', t('prism.export'), () => openExportDialog(i)),
+      tb('copy', t('prism.copy'), () => duplicateInstance(i)),
+      tb('trash', t('instances.delete'), () => removeInst(i)),
+      line(),
+      tb('refresh', t('instance.sync'), () => navigate('instance', { id: i.id, tab: 'sync' })),
+      tb('terminal', t('nav.logs'), () => navigate('logs', { instanceId: i.id }))
     );
     prog = taskProgress(i, drawAll);
-    if (prog) panel.append(prog.bar, prog.stage);
+    if (prog) bar.append(h('div', { class: 'pb-progress' }, prog.stage, prog.bar));
   }
 
   function drawStatus() {
-    const total = store.instances.reduce((a, i) => a + (i.playTime || 0), 0);
-    const acc = store.currentAccount();
+    const i = store.selectedInstance();
+    const total = store.instances.reduce((a, x) => a + (x.playTime || 0), 0);
     status.innerHTML = '';
-    const nRun = store.running.size;
-    if (nRun) status.append(h('span', {}, h('span', { class: 'dot' }), t('home.runningCount', { n: nRun })));
+    let left = '';
+    if (i) {
+      left = `Minecraft ${versionText(i).replace(' · ', ', ')}`;
+      if (store.running.has(i.id)) left += `, ${t('prism.running')}`;
+      else if (i.lastPlayed) left += `, ${t('prism.lastPlayed', { when: timeAgo(i.lastPlayed, t) })}, ${formatDuration(i.playTime || 0, t)}`;
+    }
     status.append(
-      h('span', {}, t('home.instanceCount', { n: store.instances.length })),
-      h('span', {}, t('home.totalPlay', { time: formatDuration(total, t) })),
-      h('span', { class: 'grow' }),
-      h('span', {}, acc ? `${acc.name} · ${accountLine(acc)}` : t('common.noAccount'))
+      h('span', { class: 'grow ellipsis' }, left),
+      h('span', {}, t('prism.totalPlay', { h: (total / 3600000).toFixed(1) })),
+      h('span', { class: 'grip' })
     );
   }
 
   const drawAll = () => {
-    groupHead.innerHTML = '';
-    groupHead.append(html(icon('chevronDown')), h('span', {}, t('home.ungrouped')), h('span', { class: 'count' }, `(${store.instances.length})`));
-    drawGrid();
-    drawPanel();
+    drawView();
+    drawBar();
     drawStatus();
   };
   drawAll();

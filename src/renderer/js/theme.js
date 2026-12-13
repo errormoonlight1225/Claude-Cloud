@@ -43,6 +43,7 @@ export const LAYOUTS = new Map([
     {
       id: 'prism',
       nav: 'toolbar',
+      chrome: 'qt',
       name: 'Prism 风格',
       nameEn: 'Prism style',
       desc: '工具栏、实例图标网格、右侧操作栏',
@@ -126,11 +127,14 @@ export function applyUi(ui = {}) {
   root.classList.add(`layout-${layout.id}`);
   root.dataset.nav = layout.nav || 'side';
   root.dataset.layout = layout.id;
+  if (layout.chrome) root.dataset.chrome = layout.chrome;
+  else delete root.dataset.chrome;
 
   // Window controls live in the top bar for top-navigation layouts.
   const wc = document.getElementById('window-controls');
   if (wc) {
-    const target = ['top', 'toolbar'].includes(layout.nav) ? document.querySelector('.sidebar') : document.getElementById('titlebar');
+    // Desktop-style layouts (Prism) get a window title bar of their own.
+    const target = layout.chrome === 'qt' ? document.getElementById('wintitle') : ['top', 'toolbar'].includes(layout.nav) ? document.querySelector('.sidebar') : document.getElementById('titlebar');
     if (target && wc.parentElement !== target) target.append(wc);
   }
 

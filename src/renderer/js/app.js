@@ -11,6 +11,7 @@ import { applyTheme, applyUi, activateThemeCss, currentLayout } from './theme.js
 import { avatar } from './skin.js';
 import { loadPlugins } from './plugin-host.js';
 import { renderHome } from './pages/home.js';
+import { installPrismLayout, prismAccountMenu } from './layouts/prism.js';
 
 // Pages other than home are loaded on first visit to keep start-up fast.
 const lazy = (path, fn) => (el, params) => {
@@ -66,7 +67,7 @@ function renderAccountChip() {
     ),
     html(icon('more'))
   );
-  chip.onclick = () => navigate('accounts');
+  chip.onclick = () => (document.documentElement.dataset.layout === 'prism' ? prismAccountMenu(chip) : navigate('accounts'));
 }
 
 function renderTasks() {
@@ -100,6 +101,8 @@ async function main() {
   initStoreEvents();
 
   store.info = await invoke('app:info');
+  document.getElementById('wintitle-text').textContent = `Open Craft Launcher ${store.info.version}`;
+  installPrismLayout();
   await store.refreshConfig();
   setLanguage(store.config.language, store.info.locale);
   applyTheme(store.config.theme);
