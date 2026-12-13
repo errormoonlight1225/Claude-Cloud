@@ -3,7 +3,9 @@ import { h, html, esc } from './dom.js';
 import { icon } from './icons.js';
 import { t, setLanguage } from './i18n.js';
 import { store, invoke, onEvent, initStoreEvents } from './store.js';
-import { registerPage, navigate, renderNav, rerender } from './router.js';
+import { registerPage, navigate, renderNav, rerender, setInstanceEntry } from './router.js';
+import { blockSvg } from './blocks.js';
+import { loaderName } from './actions.js';
 import { toast, progressBar, setProgress } from './ui.js';
 import { applyTheme, applyUi, activateThemeCss, currentLayout } from './theme.js';
 import { avatar } from './skin.js';
@@ -49,6 +51,7 @@ function windowControls() {
 
 function renderAccountChip() {
   const chip = document.getElementById('account-chip');
+  document.getElementById('account-title').textContent = t('nav.groupAccount');
   const acc = store.currentAccount();
   chip.innerHTML = '';
   const img = h('img', { class: 'avatar' });
@@ -122,8 +125,24 @@ async function main() {
   store.on('accounts', renderAccountChip);
   store.on('tasks', renderTasks);
   store.on('running', renderNav);
+  store.on('instances', renderNav);
+  setInstanceEntry((active) => {
+    const inst = store.selectedInstance();
+    return h(
+      'button',
+      { class: `nav-item nav-instance ${active ? 'active' : ''}`, title: inst ? inst.name : '', onclick: () => navigate('home') },
+      html(blockSvg(inst ? inst.icon : 'grass')),
+      h(
+        'div',
+        { class: 'meta' },
+        h('div', { class: 'name ellipsis' }, inst ? inst.name : t('home.noInstanceTitle')),
+        h('div', { class: 'sub ellipsis' }, inst ? `${inst.mcVersion}${loaderName(inst.loader) ? ' · ' + loaderName(inst.loader) : ''}` : t('common.clickToAdd'))
+      )
+    );
+  });
   store.on('network', renderNav);
   let layoutNow = currentLayout();
+  let selectedNow = store.config.selectedInstance;
   store.on('config', (c) => {
     applyTheme(c.theme);
     applyUi(c.ui);
@@ -132,6 +151,10 @@ async function main() {
       layoutNow = currentLayout();
       renderNav();
       rerender();
+    }
+    if (c.selectedInstance !== selectedNow) {
+      selectedNow = c.selectedInstance;
+      renderNav();
     }
   });
   onEvent('game:crash', (e) => import('./crash-dialog.js').then((m) => m.showCrash(e)));

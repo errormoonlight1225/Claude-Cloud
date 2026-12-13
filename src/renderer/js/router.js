@@ -22,6 +22,12 @@ let cleanup = null;
 let lastMore = null;
 let actionsEl = null;
 let pageEl = null;
+let instanceEntry = null;
+
+/** HMCL layout: the app supplies the "current version" entry of the sidebar. */
+export function setInstanceEntry(fn) {
+  instanceEntry = fn;
+}
 const listeners = new Set();
 
 /**
@@ -91,6 +97,7 @@ export function renderNav() {
     }
     return;
   }
+  if (document.documentElement.dataset.layout === 'hmcl') return hmclNav(nav, act);
   // side / rail: full list, grouped
   const main = sorted('main');
   for (const p of main.filter((x) => x.id !== 'settings')) {
@@ -103,6 +110,17 @@ export function renderNav() {
     for (const p of more) nav.append(navButton(p, act === p.id));
   }
   for (const p of main.filter((x) => x.id === 'settings')) nav.append(navButton(p, act === p.id));
+}
+
+/** HMCL sidebar: 游戏 (current version, version list, download) and 通用. */
+function hmclNav(nav, act) {
+  nav.append(h('div', { class: 'nav-section-title' }, t('nav.groupGame')));
+  if (instanceEntry) nav.append(instanceEntry(act === 'home'));
+  for (const id of ['instances', 'download']) if (pages.has(id)) nav.append(navButton(pages.get(id), act === id));
+  nav.append(h('div', { class: 'nav-section-title' }, t('nav.groupGeneral')));
+  const skip = new Set(['home', 'instances', 'download', 'accounts', 'settings']);
+  for (const p of [...sorted('main'), ...sorted('game'), ...sorted('more')]) if (!skip.has(p.id)) nav.append(navButton(p, act === p.id));
+  if (pages.has('settings')) nav.append(navButton(pages.get('settings'), act === 'settings'));
 }
 
 /** Vertical tab list (PCL-style sub navigation). items: [{ id, label, icon, badge? } | { section }] */

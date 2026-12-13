@@ -1,10 +1,11 @@
-import { h, html, esc } from '../dom.js';
+import { h, html, esc, fmtDate } from '../dom.js';
 import { icon } from '../icons.js';
 import { t } from '../i18n.js';
 import { store, invoke } from '../store.js';
 import { sideTabs, subFrame } from '../router.js';
 import { modal, toast, select, segmented, errorMessage, emptyState } from '../ui.js';
 import { openCreateInstance } from './instances.js';
+import { blockSvg } from '../blocks.js';
 
 const TYPES = [
   { value: 'mod', icon: 'box', key: 'download.mods' },
@@ -101,8 +102,8 @@ function renderGameVersions(root) {
     h(
       'div',
       { class: 'dl-version', onclick: () => openCreateInstance({ version: v.id, filter: v.type === 'snapshot' ? 'snapshot' : v.type === 'release' ? 'release' : 'old' }) },
-      html(`<span class="dl-vicon">${icon('cube')}</span>`),
-      h('div', { class: 'grow' }, h('div', { class: 'dl-vid' }, v.id, tag ? html(` <span class="badge accent">${esc(tag)}</span>`) : null, manifest.installed.has(v.id) ? html(` <span class="badge">${esc(t('instances.installed'))}</span>`) : null), h('div', { class: 'small faint' }, new Date(v.releaseTime).toLocaleString())),
+      html(`<span class="dl-vicon">${blockSvg(v.type === 'release' ? 'grass' : v.type === 'snapshot' ? 'dirt' : 'stone')}</span>`),
+      h('div', { class: 'grow' }, h('div', { class: 'dl-vid' }, v.id, tag ? html(` <span class="badge accent">${esc(tag)}</span>`) : null, manifest.installed.has(v.id) ? html(` <span class="badge">${esc(t('instances.installed'))}</span>`) : null), h('div', { class: 'small faint' }, fmtDate(v.releaseTime))),
       html(`<span class="dl-go">${icon('download')}</span>`)
     );
 
@@ -252,7 +253,7 @@ function renderResources(el, type, params) {
           { class: 'dl-meta' },
           html(`<span>${icon('user')}${esc(hit.author)}</span>`),
           html(`<span>${icon('download')}${fmtNum(hit.downloads)}</span>`),
-          html(`<span>${icon('clock')}${new Date(hit.updated).toLocaleDateString()}</span>`)
+          html(`<span>${icon('clock')}${fmtDate(hit.updated)}</span>`)
         )
       )
     );
@@ -303,7 +304,7 @@ function renderResources(el, type, params) {
             'div',
             { class: 'recent-item', style: { background: 'var(--bg)' } },
             html(`<span class="badge ${v.type === 'release' ? 'accent' : v.type === 'beta' ? 'warn' : 'danger'}">${esc(v.type)}</span>`),
-            h('div', { class: 'grow' }, h('div', { style: { fontWeight: 650 } }, v.name || v.number), h('div', { class: 'small faint ellipsis' }, `${v.gameVersions.slice(-4).join(', ')} · ${v.loaders.join(', ')} · ${new Date(v.date).toLocaleDateString()}`)),
+            h('div', { class: 'grow' }, h('div', { style: { fontWeight: 650 } }, v.name || v.number), h('div', { class: 'small faint ellipsis' }, `${v.gameVersions.slice(-4).join(', ')} · ${v.loaders.join(', ')} · ${fmtDate(v.date)}`)),
             btn
           )
         );

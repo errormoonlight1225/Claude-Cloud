@@ -2415,13 +2415,15 @@ svg.icon {
   background: var(--bg-hover);
 }
 .dl-vicon {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-sm);
-  background: rgba(var(--accent-rgb), 0.1);
-  color: var(--accent);
+  width: 30px;
+  height: 30px;
+  flex: none;
   display: grid;
   place-items: center;
+}
+.dl-vicon svg {
+  width: 30px;
+  height: 30px;
 }
 .dl-vid {
   font-weight: 600;
@@ -2644,4 +2646,13 @@ svg.icon {
 .check-item input {
   accent-color: var(--accent);
   flex: none;
+}
+.dl-vid .badge {
+  margin-left: 6px;
+}
+.inst-overview + .card {
+  margin-top: 14px;
+}
+.inst-actions .btn.danger {
+  background: transparent;
 }

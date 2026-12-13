@@ -21,13 +21,13 @@ import { tipCard, dontClickButton, randomTip } from '../fun.js';
 const select = (id) => invoke('config:set', 'selectedInstance', id);
 const versionText = (i) => `${i.mcVersion}${loaderName(i.loader) ? ' · ' + loaderName(i.loader) : ''}`;
 
-function pickInstance(anchor) {
+function pickInstance(anchor, extra = []) {
   const cur = (store.selectedInstance() || {}).id;
   menu(
     anchor,
     store.instances
       .map((i) => ({ label: `${i.name}  ·  ${i.mcVersion}`, icon: i.id === cur ? 'check' : 'cube', onClick: () => select(i.id) }))
-      .concat(['-', { label: t('home.newInstance'), icon: 'plus', onClick: () => openCreateInstance() }, { label: t('nav.instances'), icon: 'layers', onClick: () => navigate('instances') }])
+      .concat(['-', ...extra, { label: t('home.newInstance'), icon: 'plus', onClick: () => openCreateInstance() }, { label: t('nav.instances'), icon: 'layers', onClick: () => navigate('instances') }])
   );
 }
 
@@ -112,7 +112,7 @@ function pclHome(el) {
         'button',
         { class: `pcl-launch-btn ${running ? 'running' : ''}`, disabled: !!(inst && store.taskFor(inst.id)), onclick: () => launchOrCreate(inst) },
         h('span', {}, launchLabel(inst)),
-        inst ? h('small', {}, `${inst.name}  ·  ${versionText(inst)}`) : null
+        inst ? h('small', {}, inst.name) : null
       ),
       h(
         'div',
@@ -187,14 +187,19 @@ function hmclHome(el) {
       h(
         'div',
         { class: 'hmcl-launch' },
-        h('button', { class: 'side', title: t('home.versionSelect'), html: icon('layers'), onclick: (e) => pickInstance(e.currentTarget) }),
-        h('button', { class: 'side', title: t('home.versionSettings'), html: icon('settings'), disabled: !inst, onclick: () => inst && navigate('instance', { id: inst.id }) }),
         h(
           'button',
-          { class: `main ${running ? 'running' : ''}`, disabled: !!(inst && store.taskFor(inst.id)), onclick: () => launchOrCreate(inst) },
+          { class: `hl-go ${running ? 'running' : ''}`, disabled: !!(inst && store.taskFor(inst.id)), onclick: () => launchOrCreate(inst) },
           h('span', {}, launchLabel(inst)),
           inst ? h('small', {}, inst.name) : null
-        )
+        ),
+        h('button', {
+          class: `hl-more ${running ? 'running' : ''}`,
+          title: t('home.versionSelect'),
+          html: icon('chevronDown'),
+          onclick: () =>
+            pickInstance(root.querySelector('.hmcl-launch'), inst ? [{ label: t('home.versionSettings'), icon: 'settings', onClick: () => navigate('instance', { id: inst.id }) }] : []),
+        })
       )
     );
     prog = taskProgress(inst, draw);

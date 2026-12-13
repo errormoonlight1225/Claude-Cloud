@@ -1,4 +1,4 @@
-import { h, html, esc, timeAgo, formatDuration } from '../dom.js';
+import { h, html, esc, timeAgo, formatDuration, fmtDate } from '../dom.js';
 import { icon } from '../icons.js';
 import { blockSvg, BLOCK_TYPES } from '../blocks.js';
 import { t } from '../i18n.js';
@@ -211,7 +211,7 @@ export async function openCreateInstance(opts = {}) {
         h('span', { class: 'vid' }, v.id),
         v.id === manifest.latest.release ? html(`<span class="badge accent">${esc(t('instances.latest'))}</span>`) : null,
         manifest.installed.has(v.id) ? html(`<span class="badge">${esc(t('instances.installed'))}</span>`) : null,
-        h('span', { class: 'vdate' }, new Date(v.releaseTime).toLocaleDateString())
+        h('span', { class: 'vdate' }, fmtDate(v.releaseTime))
       );
       versionList.append(item);
     }

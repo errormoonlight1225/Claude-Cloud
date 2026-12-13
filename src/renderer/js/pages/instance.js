@@ -1,6 +1,6 @@
 // Instance detail page: content management (mods, packs, saves, screenshots),
 // server sync and quick actions.
-import { h, html, esc, timeAgo, formatDuration } from '../dom.js';
+import { h, html, esc, timeAgo, formatDuration, fmtDate } from '../dom.js';
 import { icon } from '../icons.js';
 import { blockSvg } from '../blocks.js';
 import { t } from '../i18n.js';
@@ -73,8 +73,11 @@ export function renderInstance(el, params = {}) {
     );
     const act = (ic, label, fn, cls = '') => h('button', { class: `btn ${cls}`, onclick: fn }, html(icon(ic)), label);
     body.append(
-      h('div', { class: 'section-title' }, t('instance.quick')),
       h(
+        'div',
+        { class: 'card' },
+        h('div', { class: 'section-title' }, t('instance.quick')),
+        h(
         'div',
         { class: 'inst-actions' },
         act('edit', t('instances.edit'), () => openEditInstance(inst)),
@@ -86,6 +89,7 @@ export function renderInstance(el, params = {}) {
         act('refresh', t('instances.repair'), () => invoke('instances:install', inst.id).catch((err) => toast(errorMessage(err), 'error'))),
         act('alert', t('instance.crashReports'), () => invoke('instances:openFolder', inst.id, 'crash-reports')),
         act('trash', t('instances.delete'), async () => (await removeInstance(inst)) && navigate('instances'), 'danger')
+        )
       )
     );
   }
@@ -148,7 +152,7 @@ export function renderInstance(el, params = {}) {
               'div',
               { class: 'card', style: { padding: '6px', cursor: 'zoom-in' }, onclick: () => modal({ title: it.name, wide: true, body: h('img', { src, style: { width: '100%', borderRadius: '10px' } }) }) },
               h('img', { src, loading: 'lazy', style: { width: '100%', aspectRatio: '16/9', objectFit: 'cover', borderRadius: '8px', display: 'block' } }),
-              h('div', { class: 'small faint', style: { padding: '6px 4px 2px' } }, new Date(it.mtime).toLocaleString())
+              h('div', { class: 'small faint', style: { padding: '6px 4px 2px' } }, fmtDate(it.mtime, true))
             )
           );
         }

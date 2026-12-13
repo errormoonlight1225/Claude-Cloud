@@ -55,7 +55,14 @@ export function timeAgo(ts, t) {
   if (s < 3600) return t('time.minutes', { n: Math.floor(s / 60) });
   if (s < 86400) return t('time.hours', { n: Math.floor(s / 3600) });
   if (s < 86400 * 30) return t('time.days', { n: Math.floor(s / 86400) });
-  return new Date(ts).toLocaleDateString();
+  return fmtDate(ts);
+}
+
+/** Date (or date + time) in the UI language. */
+export function fmtDate(ts, withTime = false) {
+  const d = new Date(ts);
+  const lang = document.documentElement.lang || undefined;
+  return withTime ? d.toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' }) : d.toLocaleDateString(lang, { dateStyle: 'medium' });
 }
 
 export function formatDuration(ms, t) {
